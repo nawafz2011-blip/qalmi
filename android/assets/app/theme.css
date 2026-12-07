@@ -1,0 +1,13 @@
+/* Shared look for the app's own pages. */
+@font-face{font-family:Plex;font-weight:400;font-display:swap;src:url(fonts/plex-ar-400.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F}
+@font-face{font-family:Plex;font-weight:600;font-display:swap;src:url(fonts/plex-ar-600.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F}
+@font-face{font-family:Plex;font-weight:700;font-display:swap;src:url(fonts/plex-ar-700.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F}
+@font-face{font-family:Plex;font-weight:400;font-display:swap;src:url(fonts/plex-la-400.woff2) format("woff2");unicode-range:U+0000-024F}
+@font-face{font-family:Plex;font-weight:600;font-display:swap;src:url(fonts/plex-la-600.woff2) format("woff2");unicode-range:U+0000-024F}
+@font-face{font-family:Plex;font-weight:700;font-display:swap;src:url(fonts/plex-la-700.woff2) format("woff2");unicode-range:U+0000-024F}
+:root{--font:Plex,system-ui,sans-serif;--desk:#eef0f4;--bg:#f6f7fa;--chrome:#f1f2f6;--surface:#fff;--glass:rgba(255,255,255,.86);--ink:#161a2b;--soft:#646b86;--line:#e2e5ee;--chip:#eaedf7;--accent:#2f4fd8}
+html.dark{--desk:#0c0f1a;--bg:#0f1220;--chrome:#151a2b;--surface:#1d2338;--glass:rgba(29,35,56,.86);--ink:#e9ecf6;--soft:#9aa2c0;--line:#2a3150;--chip:#273055;--accent:#7b93ff}
+html{color-scheme:light}html.dark{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;font:16px/1.55 var(--font);color:var(--ink);background:var(--bg);-webkit-tap-highlight-color:transparent}
+button,input,textarea,select{font-family:var(--font)}

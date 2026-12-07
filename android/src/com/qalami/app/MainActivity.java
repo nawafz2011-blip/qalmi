@@ -270,6 +270,8 @@ public class MainActivity extends Activity {
         if (p.endsWith(".css")) return "text/css";
         if (p.endsWith(".svg")) return "image/svg+xml";
         if (p.endsWith(".png")) return "image/png";
+        if (p.endsWith(".woff2")) return "font/woff2";
+        if (p.endsWith(".jpg")) return "image/jpeg";
         return "application/octet-stream";
     }
 
@@ -459,8 +461,7 @@ public class MainActivity extends Activity {
     }
 
     void showUrl(String url) {
-        boolean note = url != null && url.startsWith(NOTE);
-        bar.setVisibility(note ? View.GONE : View.VISIBLE);
+        bar.setVisibility(isApp(url) ? View.GONE : View.VISIBLE);
         if (!address.hasFocus()) address.setText(isApp(url) ? "" : url);
         star.setText(isBookmarked(url) ? "★" : "☆");
     }
@@ -517,6 +518,39 @@ public class MainActivity extends Activity {
             } catch (Exception e) { }
         }
         showUrl(url);
+    }
+
+    FileOutputStream exportOut;
+    File exportFile;
+
+    void publishExport(File f, String name) {
+        try {
+            if (android.os.Build.VERSION.SDK_INT < 29) {
+                File d = getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS);
+                File out = new File(d, name + ".pdf");
+                try (InputStream i = new FileInputStream(f); OutputStream o = new FileOutputStream(out)) { copy(i, o); }
+                toast("انحفظ في: " + out.getAbsolutePath());
+                return;
+            }
+            android.content.ContentValues v = new android.content.ContentValues();
+            v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name + ".pdf");
+            v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/pdf");
+            v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/قلمي");
+            Uri uri = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+            if (uri == null) throw new Exception("insert");
+            try (InputStream i = new FileInputStream(f); OutputStream o = getContentResolver().openOutputStream(uri)) { copy(i, o); }
+            f.delete();
+            runOnUiThread(() -> {
+                toast("انحفظ في التنزيلات / قلمي");
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType("application/pdf");
+                send.putExtra(Intent.EXTRA_STREAM, uri);
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                try { startActivity(Intent.createChooser(send, "شارك الملف")); } catch (Exception ignored) { }
+            });
+        } catch (Exception e) {
+            toast("ما قدرت أحفظ الملف");
+        }
     }
 
     void toast(String t) {
@@ -595,6 +629,38 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String version() { return Updater.currentName(MainActivity.this); }
 
         @JavascriptInterface public void checkUpdate() { if (onApp) runOnUiThread(() -> updater.check(true)); }
+
+        @JavascriptInterface public void setProp(String id, String key, String val) {
+            if (!onApp || val == null || val.length() > 40) return;
+            if (key.equals("paper") || key.equals("bg") || key.equals("cover")) lib.update(id, key, val);
+        }
+
+        @JavascriptInterface public void exportPart(String title, String b64, boolean first, boolean done) {
+            if (!onApp) return;
+            synchronized (MainActivity.this) {
+                try {
+                    if (first) {
+                        if (exportOut != null) try { exportOut.close(); } catch (Exception ignored) { }
+                        File dir = new File(getCacheDir(), "export");
+                        dir.mkdirs();
+                        exportFile = new File(dir, "out.pdf");
+                        exportOut = new FileOutputStream(exportFile);
+                    }
+                    if (exportOut == null) return;
+                    if (!b64.isEmpty()) exportOut.write(Base64.decode(b64, Base64.DEFAULT));
+                    if (done) {
+                        exportOut.close();
+                        exportOut = null;
+                        File f = exportFile;
+                        String name = (title == null ? "قلمي" : title).replaceAll("[\\\\/:*?\"<>|]", "_").trim();
+                        new Thread(() -> publishExport(f, name.isEmpty() ? "قلمي" : name)).start();
+                    }
+                } catch (Exception e) {
+                    exportOut = null;
+                    toast("ما قدرت أصدّر الملف");
+                }
+            }
+        }
 
         @JavascriptInterface public void blobPart(String token, String b64, boolean done) {
             synchronized (MainActivity.this) {

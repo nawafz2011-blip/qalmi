@@ -1,24 +1,62 @@
 {
 const Q = window.QalamiApp, K = window.QalamiKit, $ = id => document.getElementById(id);
 const id = new URLSearchParams(location.search).get('id');
-const U = 1000;                       // a page is 1000 units wide; ink is stored in these units
-const GAP = 18;
+const U = 1000;                 // a page is 1000 units wide; all ink is stored in these units
 const ar = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+const LS = { get(k, d) { try { const v = localStorage.getItem('qalami:' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('qalami:' + k, JSON.stringify(v)); } catch (e) {} } };
 let meta = null;
 try { meta = JSON.parse(Q.meta(id)); } catch (e) {}
 let ink = {};
 try { ink = JSON.parse(Q.loadInk(id)) || {}; } catch (e) {}
 
-let prefs = K.loadPrefs();
-const S = { eye: true, tool: 'pen', shape: 'line', color: prefs.recent[0] || '#111111', hlColor: '#facc15',
-  pen: false, undo: [], redo: [], cur: null, curPage: -1, pid: null, er: null };
-let pdf = null, ratio = 1.4142, N = 1, W = 0, H = 0, pages = [];
-const widthOf = t => prefs.w[t === 'shape' ? 'shape' : t] || 3;
-const colorOf = () => S.tool === 'hl' ? S.hlColor : S.color;
+// ---------- pens ----------
+const KINDS = {
+  pen: { n: 'قلم حبر', w: 3, icon: 'M4 20l4-1L19 8a2.1 2.1 0 0 0-3-3L5 16l-1 4z' },
+  fountain: { n: 'قلم ريشة', w: 4, icon: 'M12 3l5 7-5 11-5-11zM12 10v5' },
+  pencil: { n: 'قلم رصاص', w: 2.5, icon: 'M5 19l2.5-.7L18 7.8 16.2 6 5.7 16.5zM14.5 7.7l1.8 1.8M5 19l.7-2.5' },
+  marker: { n: 'ماركر', w: 9, icon: 'M7 21h4M9 17v4M6 13h6v4H6zM7 13l1-9h2l1 9' },
+  brush: { n: 'خط عربي', w: 8, icon: 'M5 19c2.5 0 4-1.5 4-3.5L18.5 5 20 6.5 10.5 16c0 2.5-2.5 4-5.5 3z' }
+};
+const DEF_SLOTS = [{ k: 'pen', c: '#111111', w: 3 }, { k: 'fountain', c: '#1d4ed8', w: 4 }, { k: 'pen', c: '#dc2626', w: 3 }];
+let slots = LS.get('slots', DEF_SLOTS);
+if (!Array.isArray(slots) || slots.length !== 3) slots = DEF_SLOTS;
+let hlPen = LS.get('hl', { c: '#facc15', w: 18 });
+let shapePen = LS.get('shape', { c: '#111111', w: 3, s: 'line' });
+let textPen = LS.get('textpen', { c: '#111111', w: 24 });
+const S = { eye: true, tool: 'slot', slot: 0, penSeen: false, undo: [], redo: [], cur: null, curPage: -1, pid: null, er: null, sel: null, temp: [] };
+function active() {
+  if (S.tool === 'slot') return slots[S.slot];
+  if (S.tool === 'hl') return hlPen;
+  if (S.tool === 'shape') return shapePen;
+  if (S.tool === 'text') return textPen;
+  return slots[S.slot];
+}
+function savePens() { LS.set('slots', slots); LS.set('hl', hlPen); LS.set('shape', shapePen); LS.set('textpen', textPen); }
 
-// ---------- toast ----------
+let pdf = null, ratio = 1.4142, N = 1, baseW = 0, Z = 1, W = 0, H = 0, GAP = 18, PAD = 18, pages = [];
+
+// ---------- small helpers ----------
 let tt = 0;
-function say(t) { const e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('show'), 1400); }
+function say(t) { const e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('show'), 1500); }
+const NS = 'http://www.w3.org/2000/svg';
+function svg(d, cls) { const s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', '0 0 24 24'); if (cls) s.setAttribute('class', cls); const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); s.appendChild(p); s.p = p; return s; }
+function mk(tag, cls, par, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (par) par.appendChild(e); return e; }
+function ib(par, label, icon, fn, cls) { const b = mk('button', cls || 'ib', par); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label); if (icon) { const s = svg(icon); b.appendChild(s); b.path = s.p; } b.addEventListener('click', fn); return b; }
+const ICON = {
+  grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', pages: 'M4 5h16v14H4zM9 5v14', plus: 'M12 5v14M5 12h14',
+  undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3', redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3',
+  look: 'M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.6 0-1.2-1-1.4-1-2.4 0-.9.8-1.5 1.7-1.5H17a4 4 0 0 0 4-4c0-4.4-4-8.5-9-8.5zM7.5 11.5h.01M10 7.5h.01M15 7.5h.01',
+  share: 'M12 3v12M7 8l5-5 5 5M5 14v6h14v-6',
+  eyeO: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6z',
+  eyeC: 'M3 10c2.5 3.5 5.5 5 9 5s6.5-1.5 9-5M6 13.5l-2 2.5M12 15v3M18 13.5l2 2.5',
+  hl: 'M9 14l-4 6h6l1.5-2.5M9 14l3.5 3.5 8.5-8.5-3.5-3.5L9 14z',
+  eraser: 'M7 20h13M5.6 15.4l9-9a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L12 19H8.2l-2.6-2.6a1 1 0 0 1 0-1z',
+  lasso: 'M12 4c4.7 0 8 2.4 8 5.5S16.7 15 12 15c-1.2 0-2.3-.2-3.3-.5M5.5 12.6C4.6 11.7 4 10.6 4 9.5 4 6.4 7.3 4 12 4M8 14c-1.5 1.5-1 4 1 5',
+  temp: 'M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1',
+  line: 'M5 19L19 5', rect: 'M4 6h16v12H4z', ellipse: 'M12 5c4.4 0 8 3.1 8 7s-3.6 7-8 7-8-3.1-8-7 3.6-7 8-7z', arrow: 'M5 19L19 5M10 5h9v9',
+  text: 'M5 6V4h14v2M12 4v16M9 20h6', grip: 'M8 9h.01M12 9h.01M16 9h.01M8 15h.01M12 15h.01M16 15h.01'
+};
 
 // ---------- saving ----------
 let st = 0;
@@ -28,163 +66,312 @@ window.qalamiFlush = saveNow;
 window.addEventListener('pagehide', saveNow);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
 
-// ---------- toolbar ----------
-const style = document.createElement('style'); style.textContent = K.css; document.head.appendChild(style);
-const bar = $('bar'), NS = 'http://www.w3.org/2000/svg';
-const ICON = {
-  back: 'M15 6l-6 6 6 6',
-  eyeO: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6z',
-  eyeC: 'M3 10c2.5 3.5 5.5 5 9 5s6.5-1.5 9-5M6 13.5l-2 2.5M12 15v3M18 13.5l2 2.5',
-  pen: 'M4 20l4-1L19 8a2.1 2.1 0 0 0-3-3L5 16l-1 4z',
-  hl: 'M9 14l-4 6h6l1.5-2.5M9 14l3.5 3.5 8.5-8.5-3.5-3.5L9 14z',
-  eraser: 'M7 20h13M5.6 15.4l9-9a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L12 19H8.2l-2.6-2.6a1 1 0 0 1 0-1z',
-  line: 'M5 19L19 5', rect: 'M4 6h16v12H4z', ellipse: 'M12 5c4.4 0 8 3.1 8 7s-3.6 7-8 7-8-3.1-8-7 3.6-7 8-7z', arrow: 'M5 19L19 5M10 5h9v9',
-  text: 'M5 6V4h14v2M12 4v16M9 20h6',
-  undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
-  redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3',
-  trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
-  add: 'M6 3h9l4 4v14H6zM12 10v7M8.5 13.5h7',
-  swap: 'M7 7h13l-3-3M17 17H4l3 3'
-};
-function btn(label, icon, fn, par) {
-  const b = document.createElement('button');
-  b.type = 'button'; b.title = label; b.setAttribute('aria-label', label);
-  if (icon) {
-    const s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', '0 0 24 24');
-    const p = document.createElementNS(NS, 'path'); p.setAttribute('d', icon); s.appendChild(p); b.appendChild(s); b.path = p;
-  }
-  b.addEventListener('click', fn); (par || bar).appendChild(b); return b;
+// ---------- tabs (open documents) ----------
+const tabsEl = $('tabs');
+ib(tabsEl, 'ملاحظاتي', ICON.grid, () => { saveNow(); Q.home(); });
+const pagesBtn = ib(tabsEl, 'الصفحات', ICON.pages, () => toggleStrip());
+ib(tabsEl, 'جديد', ICON.plus, () => { saveNow(); location.href = 'home.html#new'; });
+mk('span', 'sep-v', tabsEl);
+const tablist = mk('div', 'tablist', tabsEl);
+mk('span', 'sep-v', tabsEl);
+ib(tabsEl, 'تراجع', ICON.undo, () => undo());
+ib(tabsEl, 'إعادة', ICON.redo, () => redo());
+const lookBtn = ib(tabsEl, 'المظهر', ICON.look, e => openLook(lookBtn));
+ib(tabsEl, 'تصدير PDF', ICON.share, () => exportPdf());
+function renderTabs() {
+  let open = LS.get('tabs', []).filter(t => t !== id);
+  open.unshift(id); open = open.slice(0, 8); LS.set('tabs', open);
+  let lib = []; try { lib = JSON.parse(Q.list()); } catch (e) {}
+  const byId = {}; lib.forEach(x => byId[x.id] = x);
+  const live = open.filter(t => byId[t]); if (live.length !== open.length) LS.set('tabs', live);
+  tablist.textContent = '';
+  live.forEach(t => {
+    const b = mk('button', 'tab' + (t === id ? ' cur' : ''), tablist); b.type = 'button';
+    mk('span', '', b, byId[t].title);
+    const x = mk('i', '', b, '×'); x.setAttribute('aria-label', 'إغلاق');
+    b.addEventListener('click', e => {
+      if (e.target === x) { LS.set('tabs', LS.get('tabs', []).filter(o => o !== t)); if (t === id) { saveNow(); const rest = LS.get('tabs', []); if (rest.length) location.replace('note.html?id=' + rest[0]); else Q.home(); } else renderTabs(); return; }
+      if (t !== id) { saveNow(); location.replace('note.html?id=' + t); }
+    });
+  });
 }
-const sep = () => bar.appendChild(document.createElement('hr'));
-btn('رجوع لملاحظاتي', ICON.back, () => { saveNow(); Q.home(); });
-const eyeB = btn('العين: تصفح أو كتابة', ICON.eyeO, () => setEye(!S.eye, true)); eyeB.classList.add('eye');
-sep();
-const tools = {
-  pen: btn('قلم', ICON.pen, () => setTool('pen')),
-  hl: btn('هايلايتر', ICON.hl, () => setTool('hl')),
-  eraser: btn('ممحاة', ICON.eraser, () => setTool('eraser')),
-  shape: btn('أشكال: اضغط مرة ثانية تغيّر الشكل', ICON.line, () => {
-    if (S.tool === 'shape') { const o = ['line', 'arrow', 'rect', 'ellipse']; S.shape = o[(o.indexOf(S.shape) + 1) % o.length]; say({ line: 'خط مستقيم', arrow: 'سهم', rect: 'مستطيل', ellipse: 'دائرة' }[S.shape]); }
-    setTool('shape');
-  }),
-  text: btn('نص بالكيبورد', ICON.text, () => setTool('text'))
-};
-sep();
-const colorB = btn('اللون والسمك', null, () => panel.toggle(bar.classList.contains('r')));
-const colorDot = document.createElement('span'); colorDot.className = 'sw'; colorB.appendChild(colorDot);
-const quick = document.createElement('div'); quick.style.cssText = 'display:flex;flex-direction:column;gap:3px'; bar.appendChild(quick);
-sep();
-btn('تراجع', ICON.undo, undo);
-btn('إعادة', ICON.redo, redo);
-let clrT = 0;
-const clrB = btn('مسح الصفحة', ICON.trash, () => {
-  if (clrT) { clearTimeout(clrT); clrT = 0; clrB.classList.remove('danger'); const p = currentPage(); if ((ink[p] || []).length) { record(p); ink[p] = []; drawInk(p); save(); } say('انمسحت الصفحة ' + ar(p + 1)); return; }
-  clrB.classList.add('danger'); say('اضغط مرة ثانية عشان تمسح هذي الصفحة'); clrT = setTimeout(() => { clrT = 0; clrB.classList.remove('danger'); }, 2500);
-});
-btn('نقل الشريط للجهة الثانية', ICON.swap, () => { bar.classList.toggle('r'); if (panel.isOpen()) panel.open(bar.classList.contains('r')); });
 
-const panel = K.panel(document.body, {
-  get: () => ({ color: colorOf(), width: widthOf(S.tool === 'eraser' ? 'pen' : S.tool), tool: S.tool }),
-  setColor: c => { if (S.tool === 'hl') S.hlColor = c; else { S.color = c; if (S.tool === 'eraser') S.tool = 'pen'; } if (S.eye) setEye(false, true); ui(); },
-  setWidth: w => { prefs.w[S.tool === 'eraser' ? 'pen' : S.tool] = w; ui(); }
+// ---------- toolbar (dockable on any edge) ----------
+const bar = $('bar');
+const grip = ib(bar, 'اسحبني لأي مكان', ICON.grip, () => {}, 'grip');
+const eyeB = ib(bar, 'العين: تصفح أو كتابة', ICON.eyeO, () => setEye(!S.eye, true), 'eye');
+mk('hr', '', bar);
+const slotBtns = slots.map((_, i) => {
+  const b = ib(bar, 'قلم ' + ar(i + 1), null, () => { if (S.tool === 'slot' && S.slot === i && !S.eye) openPenMenu(b, i); else { S.slot = i; setTool('slot'); } }, 'pen-slot');
+  return b;
 });
-document.addEventListener('pointerdown', e => { if (panel.isOpen() && !bar.contains(e.target) && !panel.el.contains(e.target)) { panel.close(); e.stopPropagation(); e.preventDefault(); } }, true);
+const hlB = ib(bar, 'هايلايتر', ICON.hl, () => { if (S.tool === 'hl' && !S.eye) openColor(hlB); else setTool('hl'); });
+const erB = ib(bar, 'ممحاة', ICON.eraser, () => setTool('eraser'));
+const lassoB = ib(bar, 'تحديد ونقل الكتابة', ICON.lasso, () => setTool('lasso'));
+const tempB = ib(bar, 'قلم مؤقت: يختفي بعد شوي', ICON.temp, () => setTool('temp'));
+const shapeB = ib(bar, 'أشكال', ICON.line, () => { if (S.tool === 'shape' && !S.eye) openShapeMenu(shapeB); else setTool('shape'); });
+const textB = ib(bar, 'نص بالكيبورد', ICON.text, () => { if (S.tool === 'text' && !S.eye) openColor(textB); else setTool('text'); });
+mk('hr', '', bar);
+const colorB = ib(bar, 'اللون والسمك', null, () => openColor(colorB));
+const colorDot = mk('span', 'cdot', colorB);
+const toolBtns = { hl: hlB, eraser: erB, lasso: lassoB, temp: tempB, shape: shapeB, text: textB };
 
+function stroke(b, pen) {
+  b.textContent = '';
+  const s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', '0 0 30 30'); s.setAttribute('class', 'stroke');
+  const p = document.createElementNS(NS, 'path'); p.setAttribute('d', 'M5 20c4-9 7-9 9-4s5 5 11-6');
+  p.setAttribute('stroke', pen.c); p.setAttribute('stroke-width', Math.max(1.6, Math.min(6, pen.w * 0.7)));
+  p.setAttribute('fill', 'none'); p.setAttribute('stroke-linecap', 'round');
+  if (pen.k === 'pencil') p.setAttribute('stroke-dasharray', '1.5 1.2');
+  s.appendChild(p); b.appendChild(s);
+}
+function ui() {
+  slotBtns.forEach((b, i) => { stroke(b, slots[i]); b.classList.toggle('on', S.tool === 'slot' && S.slot === i); b.title = KINDS[slots[i].k].n; });
+  for (const k in toolBtns) toolBtns[k].classList.toggle('on', S.tool === k);
+  shapeB.path.setAttribute('d', ICON[shapePen.s]);
+  colorDot.style.background = S.tool === 'temp' ? '#ff3b30' : active().c;
+}
 function setEye(open, tell) {
   S.eye = open; document.body.classList.toggle('write', !open);
   eyeB.path.setAttribute('d', open ? ICON.eyeO : ICON.eyeC); eyeB.classList.toggle('w', !open);
+  if (open) clearSel();
   if (tell) say(open ? 'وضع التصفح' : 'وضع الكتابة');
 }
 function setTool(t) {
-  commitText();
+  commitText(); closeMenus();
+  if (t !== 'lasso') clearSel();
   S.tool = t;
   if (S.eye) setEye(false, true);
   ui();
 }
-function ui() {
-  prefs = panel.prefs();
-  for (const k in tools) tools[k].classList.toggle('on', S.tool === k);
-  tools.shape.path.setAttribute('d', ICON[S.shape]);
-  colorDot.style.background = colorOf();
-  quick.textContent = '';
-  prefs.recent.slice(0, 4).forEach(c => {
-    const b = btn('لون', null, () => { panel.setColorFromQuick(c); }, quick);
-    const d = document.createElement('span'); d.className = 'sw'; d.style.background = c; b.appendChild(d);
-    b.classList.toggle('sel', c === colorOf());
-  });
-}
-panel.setColorFromQuick = c => { if (S.tool === 'hl') S.hlColor = c; else { S.color = c; if (S.tool === 'eraser') S.tool = 'pen'; } if (S.eye) setEye(false, true); ui(); };
 
-// ---------- paper and pages ----------
+// dock: drag the grip; let go near an edge to snap there
+let dock = LS.get('dock', { side: 'right', pos: 0.1 });
+function placeBar() {
+  $('pg').style.bottom = $('zoom').style.bottom = dock.side === 'bottom' ? '84px' : '';
+  const h = dock.side === 'top' || dock.side === 'bottom';
+  bar.style.cssText = '';
+  bar.style.flexDirection = h ? 'row' : 'column';
+  bar.style.width = h ? 'auto' : '58px';
+  bar.style.height = h ? '58px' : 'auto';
+  bar.style.padding = h ? '0 6px' : '6px 0';
+  bar.style.overflowX = h ? 'auto' : 'hidden';
+  bar.style.overflowY = h ? 'hidden' : 'auto';
+  bar.style.maxWidth = 'calc(100vw - 20px)';
+  bar.style.maxHeight = 'calc(100vh - 76px)';
+  bar.querySelectorAll('hr').forEach(r => { r.style.width = h ? '1px' : '30px'; r.style.height = h ? '30px' : '1px'; r.style.margin = h ? '0 3px' : '3px 0'; });
+  const r = bar.getBoundingClientRect(), vw = innerWidth, vh = innerHeight;
+  if (h) {
+    bar.style.left = Math.max(10, Math.min(vw - r.width - 10, dock.pos * (vw - r.width))) + 'px';
+    if (dock.side === 'top') bar.style.top = '60px'; else { bar.style.top = 'auto'; bar.style.bottom = '10px'; }
+    bar.style.right = 'auto';
+  } else {
+    bar.style.top = Math.max(60, Math.min(vh - r.height - 10, 60 + dock.pos * (vh - 70 - r.height))) + 'px';
+    if (dock.side === 'left') { bar.style.left = '10px'; bar.style.right = 'auto'; } else bar.style.right = '10px';
+  }
+}
+(function () {
+  let st0 = null;
+  grip.addEventListener('pointerdown', e => {
+    e.preventDefault(); closeMenus();
+    const r = bar.getBoundingClientRect();
+    st0 = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+    try { grip.setPointerCapture(e.pointerId); } catch (x) {}
+    bar.style.transition = 'none';
+  });
+  grip.addEventListener('pointermove', e => {
+    if (!st0) return;
+    bar.style.left = (e.clientX - st0.dx) + 'px'; bar.style.top = (e.clientY - st0.dy) + 'px';
+    bar.style.right = bar.style.bottom = 'auto';
+  });
+  grip.addEventListener('pointerup', e => {
+    if (!st0) return; st0 = null;
+    const x = e.clientX, y = e.clientY, vw = innerWidth, vh = innerHeight;
+    const d = { left: x, right: vw - x, top: y - 50, bottom: vh - y };
+    const side = Object.keys(d).reduce((a, b) => d[a] < d[b] ? a : b);
+    const r = bar.getBoundingClientRect();
+    dock = { side, pos: side === 'top' || side === 'bottom' ? Math.max(0, Math.min(1, (x - 100) / Math.max(1, vw - 200))) : Math.max(0, Math.min(1, (y - 120) / Math.max(1, vh - 240))) };
+    LS.set('dock', dock); placeBar();
+  });
+})();
+
+// ---------- menus and the colour panel ----------
+const menu = $('menu');
+function closeMenus() { menu.classList.remove('on'); if (panel.isOpen()) panel.close(); }
+function showMenu(anchor) {
+  menu.classList.add('on');
+  const a = anchor.getBoundingClientRect(), m = menu.getBoundingClientRect(), vw = innerWidth, vh = innerHeight;
+  let x = a.left - m.width - 8, y = a.top;
+  if (x < 8) x = a.right + 8;
+  if (dock.side === 'bottom' && anchor.closest('.bar')) { x = Math.min(vw - m.width - 8, Math.max(8, a.left)); y = a.top - m.height - 8; }
+  if (dock.side === 'top' && anchor.closest('.bar')) { x = Math.min(vw - m.width - 8, Math.max(8, a.left)); y = a.bottom + 8; }
+  if (anchor.closest('.tabs')) { x = Math.min(vw - m.width - 8, Math.max(8, a.left)); y = a.bottom + 6; }
+  menu.style.left = Math.max(8, Math.min(vw - m.width - 8, x)) + 'px';
+  menu.style.top = Math.max(8, Math.min(vh - m.height - 8, y)) + 'px';
+}
+function menuItem(label, icon, on, fn) {
+  const b = mk('button', on ? 'on' : '', menu); b.type = 'button';
+  if (icon) b.appendChild(svg(icon));
+  mk('span', '', b, label);
+  b.addEventListener('click', fn); return b;
+}
+function openPenMenu(anchor, i) {
+  closeMenus(); menu.textContent = '';
+  mk('h5', '', menu, 'نوع القلم');
+  for (const k in KINDS) menuItem(KINDS[k].n, KINDS[k].icon, slots[i].k === k, () => { slots[i].k = k; savePens(); ui(); closeMenus(); say(KINDS[k].n); });
+  mk('h5', '', menu, 'اللون والسمك');
+  menuItem('غيّر اللون والسمك', ICON.look, false, () => openColor(anchor));
+  showMenu(anchor);
+}
+function openShapeMenu(anchor) {
+  closeMenus(); menu.textContent = '';
+  mk('h5', '', menu, 'الشكل');
+  [['line', 'خط مستقيم'], ['arrow', 'سهم'], ['rect', 'مستطيل'], ['ellipse', 'دائرة']].forEach(([k, n]) =>
+    menuItem(n, ICON[k], shapePen.s === k, () => { shapePen.s = k; savePens(); ui(); closeMenus(); }));
+  menuItem('اللون والسمك', ICON.look, false, () => openColor(anchor));
+  showMenu(anchor);
+}
+{ const st = document.createElement('style'); st.textContent = K.css; document.head.appendChild(st); }
+const panel = K.panel(document.body, {
+  get: () => { const p = active(); return { color: p.c, width: p.w, tool: S.tool === 'hl' ? 'hl' : 'pen' }; },
+  setColor: c => { active().c = c; savePens(); if (S.eye) setEye(false, true); ui(); },
+  setWidth: w => { active().w = w; savePens(); ui(); }
+});
+function openColor(anchor) {
+  menu.classList.remove('on');
+  if (S.tool === 'eraser' || S.tool === 'lasso' || S.tool === 'temp') { S.tool = 'slot'; ui(); }
+  panel.open(false);
+  const p = panel.el, a = anchor.getBoundingClientRect();
+  p.style.transform = 'none';
+  const m = p.getBoundingClientRect(), vw = innerWidth, vh = innerHeight;
+  let x = a.left - m.width - 10, y = a.top - 40;
+  if (x < 8) x = a.right + 10;
+  if (dock.side === 'bottom') { x = a.left - m.width / 2; y = a.top - m.height - 10; }
+  if (dock.side === 'top') { x = a.left - m.width / 2; y = a.bottom + 10; }
+  p.style.left = Math.max(8, Math.min(vw - m.width - 8, x)) + 'px'; p.style.right = 'auto';
+  p.style.top = Math.max(8, Math.min(vh - m.height - 8, y)) + 'px';
+}
+document.addEventListener('pointerdown', e => {
+  const inBar = bar.contains(e.target) || tabsEl.contains(e.target);
+  if ((menu.classList.contains('on') && !menu.contains(e.target) && !inBar) || (panel.isOpen() && !panel.el.contains(e.target) && !inBar)) {
+    closeMenus(); e.stopPropagation(); e.preventDefault();
+  }
+}, true);
+
+// ---------- look: theme, night reading, paper ----------
+const PAPERS = { white: ['#ffffff', '#c9d7f0', '#dbe4f5', '#b3c2e0'], cream: ['#fbf5e6', '#e0d3b4', '#eadfc4', '#cdbd97'], gray: ['#eceef2', '#c9ced9', '#d7dbe4', '#aeb5c4'], dark: ['#1f2330', '#3a4262', '#323a56', '#4c5578'] };
+function openLook(anchor) {
+  closeMenus(); menu.textContent = '';
+  const html = document.documentElement;
+  mk('h5', '', menu, 'المظهر');
+  const seg = mk('div', 'seg', menu);
+  [['light', 'فاتح'], ['dark', 'داكن']].forEach(([k, n]) => {
+    const b = mk('button', html.classList.contains('dark') === (k === 'dark') ? 'on' : '', seg, n); b.type = 'button';
+    b.onclick = () => { html.classList.toggle('dark', k === 'dark'); LS.set('theme', k); localStorage.setItem('qalami:theme', k); openLook(anchor); };
+  });
+  if (meta.type === 'pdf') {
+    mk('h5', '', menu, 'قراءة ليلية للكتاب');
+    const s2 = mk('div', 'seg', menu);
+    [['0', 'عادي'], ['1', 'ليلي']].forEach(([k, n]) => {
+      const b = mk('button', (html.classList.contains('night') ? '1' : '0') === k ? 'on' : '', s2, n); b.type = 'button';
+      b.onclick = () => { html.classList.toggle('night', k === '1'); localStorage.setItem('qalami:night', k); openLook(anchor); };
+    });
+  } else {
+    mk('h5', '', menu, 'نوع الورق');
+    const s3 = mk('div', 'seg', menu);
+    [['lined', 'مسطّر'], ['grid', 'مربعات'], ['dots', 'نقاط'], ['blank', 'سادة']].forEach(([k, n]) => {
+      const b = mk('button', (meta.paper || 'lined') === k ? 'on' : '', s3, n); b.type = 'button';
+      b.onclick = () => { meta.paper = k; Q.setProp(id, 'paper', k); redrawAll(); openLook(anchor); };
+    });
+    mk('h5', '', menu, 'لون الورق');
+    const s4 = mk('div', 'seg', menu);
+    [['white', 'أبيض'], ['cream', 'كريمي'], ['gray', 'رمادي'], ['dark', 'غامق']].forEach(([k, n]) => {
+      const b = mk('button', (meta.bg || 'white') === k ? 'on' : '', s4, n); b.type = 'button';
+      b.onclick = () => { meta.bg = k; Q.setProp(id, 'bg', k); redrawAll(); openLook(anchor); };
+    });
+  }
+  showMenu(anchor);
+}
+
+// ---------- pages ----------
+const sc = $('sc'), pagesEl = $('pages');
 function drawPaper(ctx, w, h) {
-  const k = w / U, paper = meta.paper || 'lined';
-  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+  const k = w / U, paper = meta.paper || 'lined', col = PAPERS[meta.bg] || PAPERS.white;
+  ctx.fillStyle = col[0]; ctx.fillRect(0, 0, w, h);
   if (paper === 'lined') {
-    ctx.strokeStyle = '#c9d7f0'; ctx.lineWidth = Math.max(1, 1.2 * k);
+    ctx.strokeStyle = col[1]; ctx.lineWidth = Math.max(1, 1.2 * k);
     for (let y = 110; y < h / k - 30; y += 34) { ctx.beginPath(); ctx.moveTo(0, y * k); ctx.lineTo(w, y * k); ctx.stroke(); }
     ctx.strokeStyle = '#f0a0a6'; ctx.beginPath(); ctx.moveTo((U - 90) * k, 0); ctx.lineTo((U - 90) * k, h); ctx.stroke();
   } else if (paper === 'grid') {
-    ctx.strokeStyle = '#dbe4f5'; ctx.lineWidth = Math.max(1, k);
+    ctx.strokeStyle = col[2]; ctx.lineWidth = Math.max(1, k);
     for (let x = 25; x < U; x += 25) { ctx.beginPath(); ctx.moveTo(x * k, 0); ctx.lineTo(x * k, h); ctx.stroke(); }
     for (let y = 25; y < h / k; y += 25) { ctx.beginPath(); ctx.moveTo(0, y * k); ctx.lineTo(w, y * k); ctx.stroke(); }
   } else if (paper === 'dots') {
-    ctx.fillStyle = '#b3c2e0';
+    ctx.fillStyle = col[3];
     for (let x = 25; x < U; x += 25) for (let y = 25; y < h / k; y += 25) { ctx.beginPath(); ctx.arc(x * k, y * k, Math.max(1, 1.7 * k), 0, 7); ctx.fill(); }
   }
 }
-
-function layout() {
-  W = Math.min(window.innerWidth - 24, 1100);
-  H = Math.round(W * ratio);
-  for (const p of pages) { p.el.style.width = W + 'px'; p.el.style.height = H + 'px'; if (p.mounted) unmount(p); }
-  observeAll();
+function sizes() {
+  baseW = Math.min(sc.clientWidth - 36, 1100);
+  W = Math.round(baseW * Z); H = Math.round(W * ratio); GAP = Math.round(18 * Z); PAD = Math.round(18 * Z);
+  pagesEl.style.padding = PAD + 'px';
+  pagesEl.style.paddingBottom = (PAD + 80) + 'px';
 }
-
+function layout() {
+  sizes();
+  for (const p of pages) { p.el.style.width = W + 'px'; p.el.style.height = H + 'px'; p.el.style.marginBottom = GAP + 'px'; if (p.mounted) unmount(p); }
+  observeAll();
+  placeSel();
+  $('zoom').classList.toggle('on', Math.abs(Z - 1) > 0.01);
+  $('zoom').textContent = ar(Math.round(Z * 100)) + '٪';
+}
 function makePage(i) {
-  const el = document.createElement('div');
-  el.className = 'page'; el.dataset.i = i;
-  el.style.width = W + 'px'; el.style.height = H + 'px';
-  const n = document.createElement('span'); n.className = 'num'; n.textContent = ar(i + 1); el.appendChild(n);
+  const el = mk('div', 'page', pagesEl);
+  el.dataset.i = i;
+  el.style.width = W + 'px'; el.style.height = H + 'px'; el.style.marginBottom = GAP + 'px';
   const p = { i, el, mounted: false, bg: null, ink: null, task: null };
-  pages.push(p);
-  $('pages').appendChild(el);
+  pages[i] = p;
   if (io) io.observe(el);
   return p;
 }
-
+function rebuildPages() {
+  pages.forEach(p => unmount(p));
+  pagesEl.textContent = ''; pages = [];
+  for (let i = 0; i < N; i++) makePage(i);
+  observeAll();
+}
 let io = null;
 function observeAll() {
   if (io) io.disconnect();
   io = new IntersectionObserver(es => {
     for (const e of es) { const p = pages[+e.target.dataset.i]; if (!p) continue; if (e.isIntersecting) mount(p); else unmount(p); }
-  }, { rootMargin: '120% 0px' });
+  }, { root: sc, rootMargin: (Z > 1.6 ? 40 : 110) + '% 0px' });
   pages.forEach(p => io.observe(p.el));
 }
-
-function canvasScale() { return Math.min(window.devicePixelRatio || 1, 1800 / W); }
-
+function canvasScale() { const dpr = window.devicePixelRatio || 1; return Math.min(dpr, Math.sqrt(7e6 / (W * H))); }
 function mount(p) {
   if (p.mounted) return;
   p.mounted = true;
   const k = canvasScale(), cw = Math.round(W * k), ch = Math.round(H * k);
-  p.bg = document.createElement('canvas'); p.bg.width = cw; p.bg.height = ch;
-  p.ink = document.createElement('canvas'); p.ink.width = cw; p.ink.height = ch; p.ink.className = 'ink'; p.ink.dataset.i = p.i;
+  p.bg = mk('canvas', 'bg'); p.bg.width = cw; p.bg.height = ch;
+  p.ink = mk('canvas', 'ink'); p.ink.width = cw; p.ink.height = ch; p.ink.dataset.i = p.i;
   p.el.insertBefore(p.ink, p.el.firstChild); p.el.insertBefore(p.bg, p.ink);
-  const ctx = p.bg.getContext('2d');
+  paintBg(p);
+  drawInk(p.i);
+}
+function paintBg(p) {
+  const ctx = p.bg.getContext('2d'), cw = p.bg.width, ch = p.bg.height;
   if (pdf) {
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cw, ch);
     pdf.getPage(p.i + 1).then(pg => {
-      if (!p.mounted) return;
-      const vp1 = pg.getViewport({ scale: 1 });
-      const s = Math.min(cw / vp1.width, ch / vp1.height);
+      if (!p.mounted || !p.bg) return;
+      const vp1 = pg.getViewport({ scale: 1 }), s = Math.min(cw / vp1.width, ch / vp1.height);
       const vp = pg.getViewport({ scale: s, offsetX: (cw - vp1.width * s) / 2, offsetY: (ch - vp1.height * s) / 2 });
-      p.task = pg.render({ canvasContext: ctx, viewport: vp });
-      p.task.promise.catch(() => {});
+      p.task = pg.render({ canvasContext: ctx, viewport: vp }); p.task.promise.catch(() => {});
     }).catch(() => {});
   } else drawPaper(ctx, cw, ch);
-  drawInk(p.i);
 }
-
+function redrawAll() { pages.forEach(p => { if (p.mounted) { paintBg(p); drawInk(p.i); } }); }
 function unmount(p) {
   if (!p.mounted) return;
   p.mounted = false;
@@ -193,62 +380,84 @@ function unmount(p) {
   p.bg = p.ink = null;
 }
 
-// ---------- drawing ink ----------
-// stroke: {c, w, hl?, sh? (straight segments), pr? (pressure per point), p:[x,y,...]}
-// text:   {t: 'text', c, s (size), x, y (anchor), rtl, v, bw, bh}
+// ---------- drawing ----------
+const kindOf = s => s.k || (s.hl ? 'hl' : s.sh ? 'shape' : 'pen');
 const isRtl = s => /[֐-ࣿ]/.test(s);
-function drawItem(ctx, s, k) {
+function seg(ctx, x1, y1, x2, y2, w) { ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
+function drawItem(ctx, s, k, fade) {
+  const a0 = fade == null ? 1 : fade;
   if (s.t === 'text') {
-    ctx.globalAlpha = 1; ctx.fillStyle = s.c;
-    ctx.font = (s.s * k) + 'px system-ui, sans-serif'; ctx.textBaseline = 'top';
+    ctx.globalAlpha = a0; ctx.fillStyle = s.c; ctx.shadowBlur = 0;
+    ctx.font = (s.s * k) + 'px Plex, system-ui, sans-serif'; ctx.textBaseline = 'top';
     ctx.direction = s.rtl ? 'rtl' : 'ltr'; ctx.textAlign = 'start';
     s.v.split('\n').forEach((ln, i) => ctx.fillText(ln, s.x * k, (s.y + i * s.s * 1.3) * k));
     return;
   }
-  const pt = s.p;
-  ctx.globalAlpha = s.hl ? 0.38 : 1; ctx.strokeStyle = s.c; ctx.fillStyle = s.c;
-  ctx.lineCap = s.hl ? 'butt' : 'round'; ctx.lineJoin = 'round';
-  if (pt.length <= 2) { ctx.beginPath(); ctx.arc(pt[0] * k, pt[1] * k, s.w * k / 2, 0, 7); ctx.fill(); return; }
-  if (s.pr) {
-    for (let i = 0; i < pt.length - 2; i += 2) {
-      ctx.lineWidth = s.w * k * (0.35 + 1.1 * (s.pr[i / 2] + s.pr[i / 2 + 1]) / 2);
-      ctx.beginPath(); ctx.moveTo(pt[i] * k, pt[i + 1] * k); ctx.lineTo(pt[i + 2] * k, pt[i + 3] * k); ctx.stroke();
+  const kind = kindOf(s), pt = s.p, n = pt.length;
+  ctx.globalAlpha = a0 * (kind === 'hl' ? 0.38 : kind === 'pencil' ? 0.82 : kind === 'marker' ? 0.94 : 1);
+  ctx.strokeStyle = s.c; ctx.fillStyle = s.c; ctx.lineJoin = 'round';
+  ctx.lineCap = kind === 'hl' ? 'butt' : 'round';
+  ctx.shadowBlur = kind === 'temp' ? 10 * k : 0; ctx.shadowColor = s.c;
+  if (n <= 2) { ctx.beginPath(); ctx.arc(pt[0] * k, pt[1] * k, s.w * k / 2, 0, 7); ctx.fill(); ctx.shadowBlur = 0; return; }
+  if (kind === 'fountain' || kind === 'brush' || s.pr) {
+    for (let i = 0; i < n - 2; i += 2) {
+      const dx = pt[i + 2] - pt[i], dy = pt[i + 3] - pt[i + 1];
+      let f = 1;
+      if (s.pr) f *= 0.35 + 1.1 * (s.pr[i / 2] + s.pr[i / 2 + 1]) / 2;
+      if (kind === 'fountain') f *= Math.max(0.45, 1.2 - Math.hypot(dx, dy) / (s.w * 3));
+      if (kind === 'brush') f *= 0.16 + 0.95 * Math.abs(Math.sin(Math.atan2(dy, dx) - Math.PI / 4));
+      seg(ctx, pt[i] * k, pt[i + 1] * k, pt[i + 2] * k, pt[i + 3] * k, Math.max(0.6, s.w * k * f));
     }
-    return;
+    ctx.shadowBlur = 0; return;
   }
-  ctx.lineWidth = s.w * k;
-  ctx.beginPath(); ctx.moveTo(pt[0] * k, pt[1] * k);
-  if (s.sh) for (let i = 2; i < pt.length; i += 2) ctx.lineTo(pt[i] * k, pt[i + 1] * k);
-  else {
-    for (let i = 2; i < pt.length - 2; i += 2) ctx.quadraticCurveTo(pt[i] * k, pt[i + 1] * k, (pt[i] + pt[i + 2]) / 2 * k, (pt[i + 1] + pt[i + 3]) / 2 * k);
-    ctx.lineTo(pt[pt.length - 2] * k, pt[pt.length - 1] * k);
+  const path = () => {
+    ctx.beginPath(); ctx.moveTo(pt[0] * k, pt[1] * k);
+    if (kind === 'shape') for (let i = 2; i < n; i += 2) ctx.lineTo(pt[i] * k, pt[i + 1] * k);
+    else { for (let i = 2; i < n - 2; i += 2) ctx.quadraticCurveTo(pt[i] * k, pt[i + 1] * k, (pt[i] + pt[i + 2]) / 2 * k, (pt[i + 1] + pt[i + 3]) / 2 * k); ctx.lineTo(pt[n - 2] * k, pt[n - 1] * k); }
+  };
+  ctx.lineWidth = s.w * k; path(); ctx.stroke();
+  if (kind === 'pencil') {
+    ctx.globalAlpha = a0 * 0.35; ctx.save(); ctx.translate(s.w * k * 0.3, s.w * k * 0.2); ctx.lineWidth = s.w * k * 0.6; path(); ctx.stroke(); ctx.restore();
   }
-  ctx.stroke();
+  ctx.shadowBlur = 0;
 }
 function drawInk(i) {
   const p = pages[i]; if (!p || !p.mounted) return;
-  const c = p.ink, ctx = c.getContext('2d'), k = c.width / U;
+  const c = p.ink, ctx = c.getContext('2d'), k = c.width / U, now = performance.now();
   ctx.globalAlpha = 1; ctx.clearRect(0, 0, c.width, c.height);
   for (const s of ink[i] || []) drawItem(ctx, s, k);
-  if (S.cur && S.curPage === i) drawItem(ctx, S.cur, k);
+  for (const t of S.temp) if (t.page === i) drawItem(ctx, t.s, k, t.end ? Math.max(0, 1 - (now - t.end - 900) / 600) : 1);
+  if (S.cur && S.curPage === i && S.cur.k !== 'lasso') drawItem(ctx, S.cur, k);
+  if (S.cur && S.curPage === i && S.cur.k === 'lasso') {
+    const pt = S.cur.p; ctx.globalAlpha = 1; ctx.setLineDash([6, 6]); ctx.strokeStyle = '#2f4fd8'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(pt[0] * k, pt[1] * k); for (let j = 2; j < pt.length; j += 2) ctx.lineTo(pt[j] * k, pt[j + 1] * k); ctx.stroke(); ctx.setLineDash([]);
+  }
 }
-let rq = 0;
-function req(i) { if (!rq) rq = requestAnimationFrame(() => { rq = 0; drawInk(i); }); }
+let rq = 0, rqPages = new Set();
+function req(i) { rqPages.add(i); if (!rq) rq = requestAnimationFrame(() => { rq = 0; const ps = [...rqPages]; rqPages.clear(); ps.forEach(drawInk); }); }
+function fadeLoop() {
+  if (!S.temp.length) return;
+  const now = performance.now(), pagesHit = new Set(S.temp.map(t => t.page));
+  S.temp = S.temp.filter(t => !t.end || now - t.end < 1500);
+  pagesHit.forEach(drawInk);
+  if (S.temp.length) requestAnimationFrame(fadeLoop);
+}
 
 // ---------- undo / redo ----------
-function record(p) { S.undo.push({ p, before: (ink[p] || []).slice() }); if (S.undo.length > 100) S.undo.shift(); S.redo = []; }
+function record(p) { S.undo.push({ p, before: (ink[p] || []).slice() }); if (S.undo.length > 150) S.undo.shift(); S.redo = []; }
 function undo() {
   const u = S.undo.pop(); if (!u) { say('ما فيه شي ترجعه'); return; }
-  S.redo.push({ p: u.p, before: (ink[u.p] || []).slice() }); ink[u.p] = u.before; drawInk(u.p); save();
+  clearSel(); S.redo.push({ p: u.p, before: (ink[u.p] || []).slice() }); ink[u.p] = u.before; drawInk(u.p); save();
 }
 function redo() {
   const r = S.redo.pop(); if (!r) { say('ما فيه شي تعيده'); return; }
-  S.undo.push({ p: r.p, before: (ink[r.p] || []).slice() }); ink[r.p] = r.before; drawInk(r.p); save();
+  clearSel(); S.undo.push({ p: r.p, before: (ink[r.p] || []).slice() }); ink[r.p] = r.before; drawInk(r.p); save();
 }
 
-// ---------- hit testing ----------
+// ---------- geometry ----------
+function textBox(s) { const x1 = s.rtl ? s.x - s.bw : s.x; return [x1, s.y, x1 + s.bw, s.y + s.bh]; }
 function hit(s, x, y, r) {
-  if (s.t === 'text') return x >= Math.min(s.x, s.x + (s.rtl ? -s.bw : s.bw)) - r && x <= Math.max(s.x, s.x + (s.rtl ? -s.bw : s.bw)) + r && y >= s.y - r && y <= s.y + s.bh + r;
+  if (s.t === 'text') { const b = textBox(s); return x >= b[0] - r && x <= b[2] + r && y >= b[1] - r && y <= b[3] + r; }
   const m = r + s.w / 2, p = s.p;
   if (p.length <= 2) return Math.hypot(p[0] - x, p[1] - y) < m;
   for (let i = 0; i < p.length - 2; i += 2) {
@@ -258,10 +467,24 @@ function hit(s, x, y, r) {
   }
   return false;
 }
+function inPoly(x, y, poly) {
+  let c = false;
+  for (let i = 0, j = poly.length - 2; i < poly.length; j = i, i += 2) {
+    const xi = poly[i], yi = poly[i + 1], xj = poly[j], yj = poly[j + 1];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+}
+function bounds(items) {
+  let a = [1e9, 1e9, -1e9, -1e9];
+  for (const s of items) {
+    if (s.t === 'text') { const b = textBox(s); a = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]; continue; }
+    for (let i = 0; i < s.p.length; i += 2) { a[0] = Math.min(a[0], s.p[i] - s.w / 2); a[2] = Math.max(a[2], s.p[i] + s.w / 2); a[1] = Math.min(a[1], s.p[i + 1] - s.w / 2); a[3] = Math.max(a[3], s.p[i + 1] + s.w / 2); }
+  }
+  return a;
+}
 const r1 = v => Math.round(v * 10) / 10;
 function units(e, c) { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * U, (e.clientY - r.top) / r.width * U, U / r.width]; }
-
-// ---------- shapes ----------
 function shapePoints(kind, x1, y1, x2, y2) {
   if (kind === 'line') return [x1, y1, x2, y2];
   if (kind === 'rect') return [x1, y1, x2, y1, x2, y2, x1, y2, x1, y1];
@@ -274,20 +497,64 @@ function shapePoints(kind, x1, y1, x2, y2) {
   return [x1, y1, x2, y2, x2 - L * Math.cos(a - 0.45), y2 - L * Math.sin(a - 0.45), x2, y2, x2 - L * Math.cos(a + 0.45), y2 - L * Math.sin(a + 0.45)];
 }
 
+// ---------- selection (lasso): move, copy, recolour, delete your own writing ----------
+let selEl = null, selBar = null;
+function clearSel() { S.sel = null; if (selEl) { selEl.remove(); selBar.remove(); selEl = selBar = null; } }
+function placeSel() {
+  if (!S.sel || !selEl) return;
+  const p = pages[S.sel.page]; if (!p) return;
+  if (selEl.parentNode !== p.el) { p.el.appendChild(selEl); p.el.appendChild(selBar); }
+  const b = bounds(S.sel.items), k = W / U, pad = 8;
+  selEl.style.left = (b[0] * k - pad) + 'px'; selEl.style.top = (b[1] * k - pad) + 'px';
+  selEl.style.width = ((b[2] - b[0]) * k + pad * 2) + 'px'; selEl.style.height = ((b[3] - b[1]) * k + pad * 2) + 'px';
+  selBar.style.left = Math.max(4, b[0] * k - pad) + 'px';
+  selBar.style.top = (b[1] * k - pad - 50 > 4 ? b[1] * k - pad - 50 : b[3] * k + pad + 8) + 'px';
+}
+function makeSel(page, items) {
+  clearSel();
+  if (!items.length) { say('ما تحدد شي. لف حول الكتابة'); return; }
+  S.sel = { page, items };
+  selEl = mk('div', 'sel'); selBar = mk('div', 'selbar');
+  const act = (n, fn) => { const b = mk('button', '', selBar, n); b.type = 'button'; b.onclick = fn; };
+  act('حذف', () => { record(page); ink[page] = ink[page].filter(s => !S.sel.items.includes(s)); clearSel(); drawInk(page); save(); });
+  act('نسخ', () => {
+    record(page);
+    const copies = S.sel.items.map(s => { const c = JSON.parse(JSON.stringify(s)); move(c, 30, 30); return c; });
+    ink[page] = ink[page].concat(copies); drawInk(page); save(); makeSel(page, copies);
+  });
+  act('لوّن', () => { record(page); const c = slots[S.slot].c; S.sel.items.forEach(s => s.c = c); drawInk(page); save(); say('تلوّن'); });
+  act('تم', () => clearSel());
+  let drag = null;
+  selEl.addEventListener('pointerdown', e => {
+    e.stopPropagation(); e.preventDefault();
+    try { selEl.setPointerCapture(e.pointerId); } catch (x) {}
+    record(page); drag = { x: e.clientX, y: e.clientY };
+  });
+  selEl.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const k = U / W, dx = (e.clientX - drag.x) * k, dy = (e.clientY - drag.y) * k;
+    drag = { x: e.clientX, y: e.clientY };
+    S.sel.items.forEach(s => move(s, dx, dy)); placeSel(); req(page);
+  });
+  selEl.addEventListener('pointerup', () => { if (drag) { drag = null; S.sel.items.forEach(s => { if (s.p) s.p = s.p.map(r1); }); save(); } });
+  placeSel();
+}
+function move(s, dx, dy) {
+  if (s.t === 'text') { s.x += dx; s.y += dy; return; }
+  for (let i = 0; i < s.p.length; i += 2) { s.p[i] += dx; s.p[i + 1] += dy; }
+}
+
 // ---------- text ----------
 let ta = null, taInfo = null;
 function openText(page, c, x, y, existing) {
   commitText();
   const r = c.getBoundingClientRect(), k = r.width / U;
-  ta = document.createElement('textarea');
-  ta.dir = 'auto';
-  const size = existing ? existing.s : widthOf('text');
-  ta.style.cssText = 'position:fixed;z-index:4;min-width:180px;min-height:' + (size * k * 1.6) + 'px;resize:both;border:2px dashed #1d3fbf;border-radius:6px;background:rgba(255,255,255,.92);padding:4px;outline:0;' +
-    'font:' + (size * k) + 'px/1.3 system-ui,sans-serif;color:' + (existing ? existing.c : S.color) + ';top:' + (r.top + y * k - 6) + 'px;' +
-    'right:' + Math.max(8, window.innerWidth - (r.left + x * k) - 6) + 'px';
+  ta = mk('textarea', '', document.body); ta.dir = 'auto';
+  const size = existing ? existing.s : textPen.w, color = existing ? existing.c : textPen.c;
+  ta.style.cssText = 'position:fixed;z-index:8;min-width:200px;min-height:' + (size * k * 1.7) + 'px;resize:both;border:1.5px dashed var(--accent);border-radius:8px;background:rgba(255,255,255,.94);padding:4px 6px;outline:0;' +
+    'font:' + (size * k) + 'px/1.3 Plex,system-ui,sans-serif;color:' + color + ';top:' + (r.top + y * k - 6) + 'px;right:' + Math.max(8, innerWidth - (r.left + x * k) - 8) + 'px';
   if (existing) ta.value = existing.v;
-  document.body.appendChild(ta);
-  taInfo = { page, x, y, size, color: existing ? existing.c : S.color, old: existing || null };
+  taInfo = { page, x, y, size, color, old: existing || null };
   setTimeout(() => ta && ta.focus(), 30);
   ta.addEventListener('blur', () => setTimeout(commitText, 0));
 }
@@ -295,41 +562,57 @@ function commitText() {
   if (!ta) return;
   const v = ta.value.replace(/\s+$/, ''), info = taInfo, box = ta;
   ta = null; taInfo = null; box.remove();
-  const list = ink[info.page] || [];
   if (!v && !info.old) return;
   record(info.page);
-  let next = info.old ? list.filter(s => s !== info.old) : list.slice();
+  const list = ink[info.page] || [];
+  const next = info.old ? list.filter(s => s !== info.old) : list.slice();
   if (v) {
-    const m = document.createElement('canvas').getContext('2d'); m.font = info.size + 'px system-ui, sans-serif';
+    const m = document.createElement('canvas').getContext('2d'); m.font = info.size + 'px Plex, system-ui, sans-serif';
     const lines = v.split('\n'), rtl = isRtl(v);
     const bw = Math.max(...lines.map(l => m.measureText(l).width));
-    next.push({ t: 'text', c: info.color, s: info.size, x: r1(info.old ? info.old.x : info.x + (rtl ? 0 : 0)), y: r1(info.y), rtl, v, bw: r1(bw), bh: r1(lines.length * info.size * 1.3) });
+    next.push({ t: 'text', c: info.color, s: info.size, x: r1(info.x), y: r1(info.y), rtl, v, bw: r1(bw), bh: r1(lines.length * info.size * 1.3) });
   }
   ink[info.page] = next; drawInk(info.page); save();
 }
 
-// ---------- pointer input ----------
-const pagesEl = $('pages');
+// ---------- pen hover circle ----------
+const hover = mk('div', '', document.body);
+hover.style.cssText = 'position:fixed;z-index:5;pointer-events:none;border-radius:50%;border:1.5px solid rgba(20,24,43,.55);box-shadow:0 0 0 1px rgba(255,255,255,.8);display:none;transform:translate(-50%,-50%)';
+pagesEl.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'pen' || e.buttons || S.eye) { hover.style.display = 'none'; return; }
+  const c = e.target.closest && e.target.closest('canvas.ink'); if (!c) { hover.style.display = 'none'; return; }
+  const k = c.getBoundingClientRect().width / U;
+  const w = S.tool === 'eraser' ? 28 : S.tool === 'temp' ? 8 : Math.max(6, (active().w || 3) * (S.tool === 'slot' ? 1 : 1) + 4);
+  hover.style.display = 'block'; hover.style.width = hover.style.height = w + 'px';
+  hover.style.left = e.clientX + 'px'; hover.style.top = e.clientY + 'px';
+  hover.style.background = S.tool === 'eraser' ? 'rgba(255,255,255,.4)' : 'transparent';
+}, true);
+pagesEl.addEventListener('pointerleave', () => hover.style.display = 'none');
+
+// ---------- pen and finger input on the pages ----------
 pagesEl.addEventListener('pointerdown', e => {
   const c = e.target.closest && e.target.closest('canvas.ink'); if (!c || S.eye) return;
-  if (e.pointerType === 'pen') S.pen = true;
-  if ((S.pen && e.pointerType === 'touch') || S.pid !== null) return;
-  e.preventDefault();
+  if (e.pointerType === 'pen') S.penSeen = true;
+  if ((S.penSeen && e.pointerType === 'touch') || S.pid !== null || pinch) return;
+  e.preventDefault(); hover.style.display = 'none';
   const [x, y, perPx] = units(e, c), i = +c.dataset.i;
   if (S.tool === 'text') {
     const old = (ink[i] || []).slice().reverse().find(s => s.t === 'text' && hit(s, x, y, 6));
-    openText(i, c, old ? old.x : x, old ? old.y : y, old);
-    return;
+    openText(i, c, old ? old.x : x, old ? old.y : y, old); return;
   }
   commitText();
+  if (S.tool === 'lasso' && S.sel) clearSel();
   try { c.setPointerCapture(e.pointerId); } catch (x2) {}
   S.pid = e.pointerId; S.curPage = i; S.canvas = c;
-  if (S.tool === 'eraser') { S.er = { before: (ink[i] || []).slice(), hit: false, r: 14 * perPx }; erase(i, x, y); return; }
-  const w = widthOf(S.tool) * perPx;
-  if (S.tool === 'shape') { S.cur = { c: S.color, w: r1(w), sh: 1, p: [r1(x), r1(y), r1(x), r1(y)], a: [x, y] }; req(i); return; }
-  S.cur = { c: colorOf(), w: r1(S.tool === 'hl' ? Math.max(w, 6 * perPx) : w), p: [r1(x), r1(y)] };
-  if (S.tool === 'hl') S.cur.hl = 1;
-  else if (e.pointerType === 'pen' && e.pressure > 0) S.cur.pr = [Math.round(e.pressure * 100) / 100];
+  if (S.tool === 'eraser') { S.er = { before: (ink[i] || []).slice(), hit: false, r: 12 * perPx }; erase(i, x, y); return; }
+  if (S.tool === 'lasso') { S.cur = { k: 'lasso', p: [x, y] }; req(i); return; }
+  if (S.tool === 'temp') { S.cur = { k: 'temp', c: '#ff3b30', w: r1(4 * perPx), p: [r1(x), r1(y)] }; req(i); return; }
+  const pen = active();
+  const w = pen.w * perPx;
+  if (S.tool === 'shape') { S.cur = { k: 'shape', c: pen.c, w: r1(w), p: [r1(x), r1(y), r1(x), r1(y)], a: [x, y] }; req(i); return; }
+  if (S.tool === 'hl') { S.cur = { k: 'hl', c: pen.c, w: r1(Math.max(w, 6 * perPx)), p: [r1(x), r1(y)] }; req(i); return; }
+  S.cur = { k: pen.k, c: pen.c, w: r1(w), p: [r1(x), r1(y)] };
+  if (e.pointerType === 'pen' && e.pressure > 0 && pen.k !== 'marker') S.cur.pr = [Math.round(e.pressure * 100) / 100];
   req(i);
 });
 function erase(i, x, y) {
@@ -343,7 +626,8 @@ pagesEl.addEventListener('pointermove', e => {
   for (const v of (evs.length ? evs : [e])) {
     const [x, y] = units(v, S.canvas);
     if (S.er) { erase(S.curPage, x, y); continue; }
-    if (S.cur.a) { S.cur.p = shapePoints(S.shape, S.cur.a[0], S.cur.a[1], x, y).map(r1); continue; }
+    if (!S.cur) continue;
+    if (S.cur.a) { S.cur.p = shapePoints(shapePen.s, S.cur.a[0], S.cur.a[1], x, y).map(r1); continue; }
     const p = S.cur.p, lx = p[p.length - 2], ly = p[p.length - 1];
     if (Math.abs(x - lx) + Math.abs(y - ly) > 0.8) { p.push(r1(x), r1(y)); if (S.cur.pr) S.cur.pr.push(Math.round((v.pressure || 0.5) * 100) / 100); }
   }
@@ -353,59 +637,280 @@ function end(e) {
   if (e.pointerId !== S.pid) return;
   S.pid = null;
   const i = S.curPage;
-  if (S.er) {
-    if (S.er.hit) { S.undo.push({ p: i, before: S.er.before }); S.redo = []; save(); }
-    S.er = null; return;
+  if (S.er) { if (S.er.hit) { S.undo.push({ p: i, before: S.er.before }); S.redo = []; save(); } S.er = null; return; }
+  const s = S.cur; S.cur = null;
+  if (!s) return;
+  if (s.k === 'lasso') {
+    const poly = s.p;
+    const picked = (ink[i] || []).filter(it => {
+      if (it.t === 'text') { const b = textBox(it); return inPoly((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, poly); }
+      let inside = 0; const n = it.p.length / 2;
+      for (let j = 0; j < it.p.length; j += 2) if (inPoly(it.p[j], it.p[j + 1], poly)) inside++;
+      return inside / n >= 0.5;
+    });
+    drawInk(i); makeSel(i, picked); return;
   }
-  if (S.cur) {
-    const s = S.cur; S.cur = null; delete s.a;
-    record(i);
-    (ink[i] = ink[i] || []).push(s); drawInk(i); save();
-  }
+  if (s.k === 'temp') { const t = { page: i, s, end: performance.now() }; S.temp.push(t); requestAnimationFrame(fadeLoop); return; }
+  delete s.a;
+  record(i);
+  (ink[i] = ink[i] || []).push(s); drawInk(i); save();
 }
 pagesEl.addEventListener('pointerup', end);
-pagesEl.addEventListener('pointercancel', end);
+pagesEl.addEventListener('pointercancel', e => { if (e.pointerId === S.pid && S.cur && S.cur.k !== 'temp') { S.cur = null; S.pid = null; drawInk(S.curPage); } else end(e); });
 
-// ---------- page number, jumping, remembering the page ----------
-function currentPage() {
-  const top = pagesEl.offsetTop + 18, mid = window.scrollY + window.innerHeight / 2 - top;
-  return Math.max(0, Math.min(N - 1, Math.floor(mid / (H + GAP))));
+// ---------- pan and pinch-zoom: only the pages move, the tools stay put ----------
+let pinch = null, pan = null, fling = 0;
+function touchesFor(e) {
+  const all = [...e.touches];
+  return S.eye ? all : all.filter(t => t.touchType !== 'stylus');
 }
-function scrollToPage(i) { window.scrollTo(0, pagesEl.offsetTop + 18 + i * (H + GAP) - 8); }
+sc.addEventListener('touchstart', e => {
+  if (e.target.closest && (e.target.closest('.sel') || e.target.closest('.selbar'))) return;
+  cancelAnimationFrame(fling);
+  const ts = touchesFor(e);
+  if (ts.length >= 2) {
+    if (S.cur && S.pid !== null) { S.cur = null; S.pid = null; drawInk(S.curPage); }
+    const [a, b] = ts, r = sc.getBoundingClientRect();
+    const mx = (a.clientX + b.clientX) / 2 - r.left, my = (a.clientY + b.clientY) / 2 - r.top;
+    pinch = { d0: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), z0: Z, m0: [mx, my], m: [mx, my], f: 1, c: [sc.scrollLeft + mx, sc.scrollTop + my] };
+    pagesEl.style.transformOrigin = pinch.c[0] + 'px ' + pinch.c[1] + 'px';
+    pan = null; e.preventDefault(); return;
+  }
+  if (ts.length === 1 && (S.eye || (S.penSeen && ts[0].touchType !== 'stylus'))) {
+    pan = { x: ts[0].clientX, y: ts[0].clientY, t: performance.now(), vx: 0, vy: 0 };
+  }
+}, { passive: false });
+sc.addEventListener('touchmove', e => {
+  const ts = touchesFor(e);
+  if (pinch && ts.length >= 2) {
+    e.preventDefault();
+    const [a, b] = ts, r = sc.getBoundingClientRect();
+    const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    const z = Math.max(1, Math.min(5, pinch.z0 * d / pinch.d0));
+    pinch.f = z / pinch.z0;
+    pinch.m = [(a.clientX + b.clientX) / 2 - r.left, (a.clientY + b.clientY) / 2 - r.top];
+    pagesEl.style.transform = 'translate(' + (pinch.m[0] - pinch.m0[0]) + 'px,' + (pinch.m[1] - pinch.m0[1]) + 'px) scale(' + pinch.f + ')';
+    return;
+  }
+  if (pan && ts.length === 1) {
+    e.preventDefault();
+    const t = ts[0], now = performance.now(), dt = Math.max(1, now - pan.t);
+    const dx = t.clientX - pan.x, dy = t.clientY - pan.y;
+    sc.scrollLeft -= dx; sc.scrollTop -= dy;
+    pan.vx = 0.8 * (dx / dt) + 0.2 * pan.vx; pan.vy = 0.8 * (dy / dt) + 0.2 * pan.vy;
+    pan.x = t.clientX; pan.y = t.clientY; pan.t = now;
+  }
+}, { passive: false });
+function endTouch(e) {
+  if (pinch && touchesFor(e).length < 2) {
+    const c = pinch.c, f = pinch.f, m = pinch.m;
+    pinch = null;
+    pagesEl.style.transform = '';
+    if (Math.abs(f - 1) > 0.01) {
+      const cur = currentPage();
+      Z = Math.max(1, Math.min(5, Z * f));
+      layout();
+      sc.scrollLeft = c[0] * f - m[0]; sc.scrollTop = c[1] * f - m[1];
+      if (Z === 1) sc.scrollLeft = 0;
+      if (!sc.scrollTop && cur) scrollToPage(cur);
+    }
+    return;
+  }
+  if (pan && touchesFor(e).length === 0) {
+    let vx = pan.vx, vy = pan.vy; pan = null;
+    if (performance.now() - 0 > 0 && (Math.abs(vx) > 0.15 || Math.abs(vy) > 0.15)) {
+      let last = performance.now();
+      const step = now => {
+        const dt = now - last; last = now;
+        sc.scrollLeft -= vx * dt; sc.scrollTop -= vy * dt;
+        vx *= Math.pow(0.995, dt); vy *= Math.pow(0.995, dt);
+        if (Math.abs(vx) > 0.02 || Math.abs(vy) > 0.02) fling = requestAnimationFrame(step);
+      };
+      fling = requestAnimationFrame(step);
+    }
+  }
+}
+sc.addEventListener('touchend', endTouch);
+sc.addEventListener('touchcancel', endTouch);
+$('zoom').onclick = () => { const c = currentPage(); Z = 1; layout(); sc.scrollLeft = 0; scrollToPage(c); };
+sc.addEventListener('wheel', e => { if (e.ctrlKey) { e.preventDefault(); const c = currentPage(); Z = Math.max(1, Math.min(5, Z * (e.deltaY < 0 ? 1.1 : 0.9))); layout(); scrollToPage(c); } }, { passive: false });
+
+// ---------- page number, jumping ----------
+function currentPage() { const mid = sc.scrollTop + sc.clientHeight / 2 - PAD; return Math.max(0, Math.min(N - 1, Math.floor(mid / (H + GAP)))); }
+function scrollToPage(i) { sc.scrollTop = PAD + i * (H + GAP) - 8; }
 let ps = 0, lastShown = -1;
 function onScroll() {
   const c = currentPage();
-  if (c !== lastShown) { lastShown = c; $('pg').textContent = ar(c + 1) + ' / ' + ar(N); }
+  if (c !== lastShown) { lastShown = c; $('pg').textContent = ar(c + 1) + ' / ' + ar(N); markThumb(c); }
   clearTimeout(ps); ps = setTimeout(() => { try { Q.setPage(id, c); } catch (e) {} }, 800);
 }
-window.addEventListener('scroll', onScroll, { passive: true });
+sc.addEventListener('scroll', onScroll, { passive: true });
 $('pg').onclick = () => { $('jumpN').value = currentPage() + 1; $('jump').classList.add('on'); };
 $('jumpX').onclick = () => $('jump').classList.remove('on');
 $('jumpGo').onclick = () => { const n = parseInt($('jumpN').value, 10); $('jump').classList.remove('on'); if (n >= 1 && n <= N) scrollToPage(n - 1); };
 let rt = 0;
-window.addEventListener('resize', () => { if (ta) return; clearTimeout(rt); rt = setTimeout(() => { const c = currentPage(); layout(); scrollToPage(c); }, 200); });
+window.addEventListener('resize', () => { if (ta) return; clearTimeout(rt); rt = setTimeout(() => { const c = currentPage(); layout(); scrollToPage(c); placeBar(); }, 200); });
+
+// ---------- pages panel at the side: thumbnails, saved pages, page tools ----------
+const strip = $('strip'), thumbsEl = $('thumbs'), opsEl = $('ops');
+let tio = null, onlyMarked = false;
+const marksKey = 'marks:' + id;
+let marks = LS.get(marksKey, []);
+function setMarks(m) { marks = [...new Set(m)].filter(n => n >= 0 && n < N).sort((x, y) => x - y); LS.set(marksKey, marks); }
+function toggleStrip(force) {
+  const on = force != null ? force : !strip.classList.contains('on');
+  strip.classList.toggle('on', on); sc.classList.toggle('strip-on', on); pagesBtn.classList.toggle('on', on);
+  if (on) buildStrip();
+  setTimeout(() => { const c = currentPage(); if (Z === 1) { layout(); scrollToPage(c); } }, 230);
+}
+const MARK = 'M7 4h10v16l-5-4-5 4z';
+function buildStrip() {
+  strip.querySelector('.head') || (() => {
+    const h = mk('div', 'head'); strip.insertBefore(h, thumbsEl);
+    mk('h3', '', h, 'جميع الصفحات');
+    const x = ib(h, 'إغلاق', 'M6 6l12 12M18 6L6 18', () => toggleStrip(false));
+    const seg = mk('div', 'pseg'); strip.insertBefore(seg, thumbsEl);
+    [[false, 'كل الصفحات', ICON.grid], [true, 'المحفوظة', MARK]].forEach(([v, n, ic]) => {
+      const b = mk('button', '', seg); b.type = 'button'; b.appendChild(svg(ic)); mk('span', '', b, n);
+      b.onclick = () => { onlyMarked = v; buildStrip(); };
+      b.dataset.v = v;
+    });
+  })();
+  strip.querySelectorAll('.pseg button').forEach(b => b.classList.toggle('on', (b.dataset.v === 'true') === onlyMarked));
+  thumbsEl.textContent = ''; opsEl.textContent = '';
+  if (tio) tio.disconnect();
+  tio = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { renderThumb(e.target); tio.unobserve(e.target); } }), { root: thumbsEl, rootMargin: '400px 0px' });
+  const tw = 150, th = Math.round(tw * ratio);
+  const list = onlyMarked ? marks.filter(n => n < N) : [...Array(N).keys()];
+  if (!list.length) mk('p', 'empty', thumbsEl, onlyMarked ? 'ما حفظت ولا صفحة. اضغط علامة الحفظ فوق أي صفحة.' : '');
+  for (const i of list) {
+    const b = mk('div', 'thumb', thumbsEl); b.dataset.i = i;
+    const box = mk('div', 'tbox', b);
+    const c = mk('canvas', '', box); c.width = tw * 2; c.height = th * 2; c.style.width = tw + 'px'; c.style.height = th + 'px';
+    const m = mk('button', 'mark' + (marks.includes(i) ? ' on' : ''), box); m.type = 'button'; m.setAttribute('aria-label', 'احفظ الصفحة'); m.appendChild(svg(MARK));
+    m.onclick = e => { e.stopPropagation(); setMarks(marks.includes(i) ? marks.filter(n => n !== i) : marks.concat(i)); m.classList.toggle('on', marks.includes(i)); if (onlyMarked) buildStrip(); };
+    mk('span', '', b, ar(i + 1));
+    b.onclick = () => scrollToPage(i);
+    tio.observe(b);
+  }
+  const op = (n, icon, fn) => { const b = ib(opsEl, n, icon, () => fn(b), 'op'); mk('span', '', b, n); return b; };
+  if (meta.type === 'notebook') {
+    op('أضف صفحة', ICON.plus, () => insertPage(currentPage() + 1));
+    op('كرر', 'M8 8h11v11H8zM5 16V5h11', () => insertPage(currentPage() + 1, true));
+    let arm = 0;
+    op('احذف', 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', b => {
+      if (N <= 1) { say('هذي آخر صفحة'); return; }
+      if (Date.now() - arm < 2500) { deletePage(currentPage()); return; }
+      arm = Date.now(); b.classList.add('danger'); b.lastChild.textContent = 'متأكد؟';
+      setTimeout(() => { b.classList.remove('danger'); b.lastChild.textContent = 'احذف'; }, 2500);
+    });
+  } else {
+    mk('span', 'count', opsEl, ar(N) + ' صفحة · ' + ar(marks.length) + ' محفوظة');
+  }
+  lastShown = -1; onScroll();
+}
+function renderThumb(b) {
+  const i = +b.dataset.i, c = b.querySelector('canvas'), ctx = c.getContext('2d'), cw = c.width, ch = c.height;
+  const inkLayer = () => { const k = cw / U; for (const s of ink[i] || []) drawItem(ctx, s, k); ctx.globalAlpha = 1; };
+  if (pdf) {
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cw, ch);
+    pdf.getPage(i + 1).then(pg => {
+      const v1 = pg.getViewport({ scale: 1 }), s = Math.min(cw / v1.width, ch / v1.height);
+      return pg.render({ canvasContext: ctx, viewport: pg.getViewport({ scale: s, offsetX: (cw - v1.width * s) / 2, offsetY: (ch - v1.height * s) / 2 }) }).promise;
+    }).then(inkLayer).catch(() => {});
+  } else { drawPaper(ctx, cw, ch); inkLayer(); }
+}
+function markThumb(i) {
+  if (!strip.classList.contains('on')) return;
+  thumbsEl.querySelectorAll('.thumb').forEach(t => t.classList.toggle('cur', +t.dataset.i === i));
+  const t = thumbsEl.querySelector('.thumb.cur');
+  if (t) { const top = t.offsetTop - thumbsEl.offsetTop; if (top < thumbsEl.scrollTop || top + t.offsetHeight > thumbsEl.scrollTop + thumbsEl.clientHeight) thumbsEl.scrollTo({ top: top - thumbsEl.clientHeight / 2 + t.offsetHeight / 2, behavior: 'smooth' }); }
+}
+function insertPage(at, copy) {
+  saveNow(); clearSel();
+  const next = {};
+  for (const k in ink) { const n = +k; next[n >= at ? n + 1 : n] = ink[k]; }
+  if (copy && ink[at - 1]) next[at] = JSON.parse(JSON.stringify(ink[at - 1]));
+  ink = next; N++; Q.setPages(id, N); setMarks(marks.map(n => n >= at ? n + 1 : n)); S.undo = []; S.redo = [];
+  rebuildPages(); buildStrip(); scrollToPage(at); onScroll(); save();
+  say(copy ? 'تكررت الصفحة' : 'صفحة جديدة');
+}
+function deletePage(at) {
+  clearSel();
+  const next = {};
+  for (const k in ink) { const n = +k; if (n === at) continue; next[n > at ? n - 1 : n] = ink[k]; }
+  ink = next; N--; setMarks(marks.filter(n => n !== at).map(n => n > at ? n - 1 : n)); Q.setPages(id, N); S.undo = []; S.redo = [];
+  rebuildPages(); buildStrip(); scrollToPage(Math.min(at, N - 1)); onScroll(); saveNow();
+  say('انحذفت الصفحة');
+}
+
+// ---------- export the document with the writing on it ----------
+function loadScript(src) { return new Promise((ok, no) => { const s = mk('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+function inkImage(i, w, h, withPaper) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  if (withPaper) drawPaper(ctx, w, h);
+  const k = w / U; for (const s of ink[i] || []) drawItem(ctx, s, k); ctx.globalAlpha = 1;
+  return c;
+}
+function canvasBytes(c, type, q) { return new Promise(ok => c.toBlob(b => b.arrayBuffer().then(a => ok(new Uint8Array(a))), type, q)); }
+async function exportPdf() {
+  closeMenus(); commitText(); saveNow();
+  try {
+    say('جاري تجهيز الملف…');
+    if (!window.PDFLib) await loadScript('pdf-lib.min.js');
+    const { PDFDocument } = window.PDFLib;
+    let doc;
+    if (meta.type === 'pdf') {
+      const bytes = await (await fetch('/doc/' + id + '/doc.pdf')).arrayBuffer();
+      doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+      const list = doc.getPages();
+      for (let i = 0; i < list.length; i++) {
+        if (!(ink[i] || []).length) continue;
+        say('جاري التصدير ' + ar(i + 1) + ' / ' + ar(list.length));
+        const pg = list[i], { width: pw, height: ph } = pg.getSize();
+        const boxH = U * ratio, s = Math.min(U / pw, boxH / ph), ox = (U - pw * s) / 2, oy = (boxH - ph * s) / 2;
+        const img = await doc.embedPng(await canvasBytes(inkImage(i, 1600, Math.round(1600 * ratio), false), 'image/png'));
+        pg.drawImage(img, { x: -ox / s, y: ph + oy / s - boxH / s, width: U / s, height: boxH / s });
+      }
+    } else {
+      doc = await PDFDocument.create();
+      for (let i = 0; i < N; i++) {
+        say('جاري التصدير ' + ar(i + 1) + ' / ' + ar(N));
+        const img = await doc.embedJpg(await canvasBytes(inkImage(i, 1240, Math.round(1240 * ratio), true), 'image/jpeg', 0.9));
+        const pg = doc.addPage([595.28, 595.28 * ratio]);
+        pg.drawImage(img, { x: 0, y: 0, width: 595.28, height: 595.28 * ratio });
+      }
+    }
+    const out = await doc.save();
+    const C = 393216;
+    for (let i = 0; i < out.length; i += C) {
+      let s = ''; const part = out.subarray(i, i + C);
+      for (let j = 0; j < part.length; j += 8192) s += String.fromCharCode.apply(null, part.subarray(j, j + 8192));
+      Q.exportPart(meta.title, btoa(s), i === 0, false);
+    }
+    Q.exportPart(meta.title, '', false, true);
+  } catch (e) {
+    say('ما قدرت أصدّر الملف');
+  }
+}
 
 // ---------- start ----------
 function build() {
   $('loading').remove();
-  W = Math.min(window.innerWidth - 24, 1100); H = Math.round(W * ratio);
+  sizes();
   for (let i = 0; i < N; i++) makePage(i);
   observeAll();
   if (meta.page > 0 && meta.page < N) scrollToPage(meta.page);
   onScroll();
 }
-
 if (!meta) {
   $('loading').textContent = 'ما لقيت هذا الملف.';
 } else {
   document.title = meta.title;
-  setEye(true); ui();
+  renderTabs(); placeBar(); setEye(true); ui();
   if (meta.type === 'notebook') {
     N = Math.max(1, meta.pages || 1);
-    const addB = btn('صفحة جديدة', ICON.add, () => {
-      N++; Q.setPages(id, N); makePage(N - 1); scrollToPage(N - 1); onScroll(); say('صفحة جديدة');
-    });
-    bar.insertBefore(addB, clrB.nextSibling);
     build();
   } else {
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdfjs/pdf.worker.min.js';
@@ -413,7 +918,7 @@ if (!meta) {
     pdfjsLib.getDocument({ url: '/doc/' + id + '/doc.pdf', disableRange: true, disableStream: true, isEvalSupported: false }).promise
       .then(d => { pdf = d; N = d.numPages; return d.getPage(1); })
       .then(pg => { const v = pg.getViewport({ scale: 1 }); ratio = v.height / v.width; build(); })
-      .catch(e => { $('loading').textContent = 'ما قدرت أفتح الكتاب. ممكن الملف خربان.'; });
+      .catch(() => { $('loading').textContent = 'ما قدرت أفتح الكتاب. ممكن الملف خربان.'; });
   }
 }
 }

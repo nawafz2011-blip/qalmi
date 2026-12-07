@@ -1,0 +1,1 @@
+try{var t=localStorage.getItem('qalami:theme');if(t==='dark'||(t!=='light'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches&&t==='auto'))document.documentElement.classList.add('dark');if(localStorage.getItem('qalami:night')==='1')document.documentElement.classList.add('night')}catch(e){}

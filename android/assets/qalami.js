@@ -11,7 +11,7 @@ D.documentElement.appendChild(host);
 var sh=host.attachShadow({mode:'open'});
 var css=':host{all:initial}.cv{position:absolute;left:0;top:0;pointer-events:none;touch-action:none}'+
 '.bar{position:absolute;top:50%;left:10px;transform:translateY(-50%);display:flex;flex-direction:column;gap:3px;padding:6px;background:#fff;border-radius:16px;box-shadow:0 6px 24px rgba(0,0,0,.22),0 0 0 1px rgba(0,0,0,.08);pointer-events:auto;max-height:calc(100vh - 20px);overflow-y:auto;touch-action:pan-y;font:14px system-ui,sans-serif;color:#222}'+
-'.bar.r{left:auto;right:10px}'+
+'.bar.r{left:auto;right:10px}.bar .grip{height:22px}.bar.h .grip{height:42px;width:22px}.bar.h hr{width:1px;height:auto;margin:6px 2px}.bar.h .quick{flex-direction:row}'+
 'button{all:unset;box-sizing:border-box;flex:none;width:44px;height:42px;border-radius:11px;display:grid;place-items:center;cursor:pointer;color:#333;-webkit-tap-highlight-color:transparent}'+
 'button:focus-visible{outline:2px solid #1d3fbf}button.on{background:#e3e9ff;color:#1d3fbf}'+
 'button.eye{background:#eef1fb;color:#1d3fbf}button.eye.w{background:#1d3fbf;color:#fff}button.danger{background:#e11d48;color:#fff}'+
@@ -48,7 +48,25 @@ btn('إعادة','M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3',redo);
 var clrT=0,clrB=btn('مسح الكل','M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',function(){
  if(clrT){clearTimeout(clrT);clrT=0;clrB.b.classList.remove('danger');if(S.strokes.length){snap();S.strokes=[];redraw();save()}say('انمسح كل شيء');return}
  clrB.b.classList.add('danger');say('اضغط مرة ثانية عشان تمسح الكل');clrT=setTimeout(function(){clrT=0;clrB.b.classList.remove('danger')},2500)});
-btn('نقل الشريط للجهة الثانية','M7 7h13l-3-3M17 17H4l3 3',function(){bar.classList.toggle('r')});
+var grip=btn('اسحبني لأي مكان','M8 9h.01M12 9h.01M16 9h.01M8 15h.01M12 15h.01M16 15h.01',function(){}).b;
+grip.style.cssText='cursor:grab;touch-action:none;color:#8a90a6';grip.classList.add('grip');bar.insertBefore(grip,bar.firstChild);
+var dock={side:'left',pos:.5};try{var dk=JSON.parse(localStorage.getItem('qalami:webdock'));if(dk&&dk.side)dock=dk}catch(e){}
+function placeBar(){var hz=dock.side==='top'||dock.side==='bottom',st=bar.style;
+st.left=st.right=st.top=st.bottom='';st.transform='none';bar.classList.toggle('r',dock.side==='right');bar.classList.toggle('h',hz);
+st.flexDirection=hz?'row':'column';st.maxHeight=hz?'none':'calc(100vh - 20px)';st.maxWidth=hz?'calc(100vw - 20px)':'none';
+st.overflowX=hz?'auto':'hidden';st.overflowY=hz?'hidden':'auto';st.touchAction=hz?'pan-x':'pan-y';
+var r=bar.getBoundingClientRect(),vw=innerWidth,vh=innerHeight;
+if(hz){st.left=Math.max(10,Math.min(vw-r.width-10,dock.pos*(vw-r.width)))+'px';if(dock.side==='top')st.top='10px';else{st.top='auto';st.bottom='10px'}}
+else{st.top=Math.max(10,Math.min(vh-r.height-10,dock.pos*(vh-r.height)))+'px';if(dock.side==='left')st.left='10px';else{st.left='auto';st.right='10px'}}}
+var gd=null;
+grip.addEventListener('pointerdown',function(e){e.preventDefault();e.stopPropagation();var r=bar.getBoundingClientRect();gd={dx:e.clientX-r.left,dy:e.clientY-r.top};try{grip.setPointerCapture(e.pointerId)}catch(x){}});
+grip.addEventListener('pointermove',function(e){if(!gd)return;var st=bar.style;st.transform='none';st.right=st.bottom='auto';st.left=(e.clientX-gd.dx)+'px';st.top=(e.clientY-gd.dy)+'px'});
+grip.addEventListener('pointerup',function(e){if(!gd)return;gd=null;var x=e.clientX,y=e.clientY,vw=innerWidth,vh=innerHeight,d={left:x,right:vw-x,top:y,bottom:vh-y},side='left';
+for(var k in d)if(d[k]<d[side])side=k;
+dock={side:side,pos:(side==='top'||side==='bottom')?Math.max(0,Math.min(1,(x-100)/Math.max(1,vw-200))):Math.max(0,Math.min(1,(y-100)/Math.max(1,vh-200)))};
+try{localStorage.setItem('qalami:webdock',JSON.stringify(dock))}catch(x){}placeBar()});
+W.addEventListener('resize',function(){placeBar()});
+setTimeout(placeBar,0);
 btn('تصغير لدائرة قلم','M5 12h14',function(){collapse(true)});
 var bubble=h('button','bubble',sh);bubble.type='button';bubble.setAttribute('aria-label','افتح أدوات قلمي');ic('M4 20l4-1L19 8a2.1 2.1 0 0 0-3-3L5 16l-1 4z',bubble);
 bubble.style.left='14px';bubble.style.top='45%';
