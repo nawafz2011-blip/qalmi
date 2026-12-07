@@ -320,6 +320,11 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void openMac() {
+            if (onHome) runOnUiThread(() -> startActivity(new Intent(MainActivity.this, RemoteActivity.class)));
+        }
+
+        @JavascriptInterface
         public void remove(String url) {
             if (onHome) removeBookmark(url);
         }

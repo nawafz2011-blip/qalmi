@@ -18,12 +18,14 @@ li a{flex:1;min-width:0;padding:14px 16px;color:#14182b;text-decoration:none}
 li small{display:block;color:#6b7390;direction:ltr;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 li button{background:none;color:#b4233a;height:44px;padding:0 14px;font-weight:600}
 .empty{color:#4a5270;background:#fff;border:1px dashed #cfdcf3;border-radius:12px;padding:16px}
+.mac{display:block;width:100%;height:auto;margin-top:16px;padding:16px 18px;text-align:right;background:#fff;color:#1d3fbf;border:2px solid #1d3fbf;font-size:19px}.mac small{display:block;font:15px system-ui;color:#4a5270;margin-top:2px}
 .tip{color:#4a5270;font-size:15px}
 mark{background:#ffe14d;padding:0 .2em;border-radius:3px}
 </style></head><body>
 <div class="top"><h1>قلمي</h1><p>افتح كتابك أو واجبك واكتب عليه مباشرة.</p></div>
 <div class="wrap">
 <form id="f"><input id="q" type="text" inputmode="url" autocomplete="off" placeholder="رابط الموقع أو كلمة بحث"><button>افتح</button></form>
+<button id="mac" type="button" class="mac">شاشة الماك<small>تحكّم بالماك باللمس واكتب فوق شاشته</small></button>
 <h2>مواقعي المحفوظة</h2>
 <ul id="list"></ul>
 <h2>طريقة الاستخدام</h2>
@@ -42,6 +44,7 @@ function render(){
   if(d){QalamiApp.remove(items[d.dataset.d].url);render()}};
 }
 document.getElementById('f').addEventListener('submit',e=>{e.preventDefault();const v=document.getElementById('q').value.trim();if(v)QalamiApp.open(v)});
+document.getElementById('mac').addEventListener('click',()=>QalamiApp.openMac());
 render();
 }
 </script>
