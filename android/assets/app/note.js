@@ -36,7 +36,7 @@ function savePens() { LS.set('slots', slots); LS.set('hl', hlPen); LS.set('shape
 
 // Highlighter: on screen the ink layer is multiplied onto the page, so text under a highlight stays black (like real marker).
 let HL_A = 0.85;
-let hlStraight = LS.get('hlstraight', true);
+let hlStraight = LS.get('hlline', false);
 let pdf = null, ratio = 1.4142, N = 1, baseW = 0, Z = 1, W = 0, H = 0, GAP = 18, PAD = 18, pages = [];
 
 // ---------- small helpers ----------
@@ -255,8 +255,8 @@ function openPenMenu(anchor, i) {
 function openHlMenu(anchor) {
   closeMenus(); menu.textContent = '';
   mk('h5', '', menu, 'الهايلايتر');
-  menuItem('خط مستقيم تلقائي', ICON.line, hlStraight, () => { hlStraight = true; LS.set('hlstraight', true); closeMenus(); say('الهايلايتر يمشي مستقيم'); });
-  menuItem('حر بيدك', ICON.hl, !hlStraight, () => { hlStraight = false; LS.set('hlstraight', false); closeMenus(); say('الهايلايتر حر'); });
+  menuItem('خط مستقيم تلقائي', ICON.line, hlStraight, () => { hlStraight = true; LS.set('hlline', true); closeMenus(); say('الهايلايتر يمشي مستقيم'); });
+  menuItem('حر بيدك', ICON.hl, !hlStraight, () => { hlStraight = false; LS.set('hlline', false); closeMenus(); say('الهايلايتر حر'); });
   menuItem('اللون والسمك', ICON.look, false, () => openColor(anchor));
   showMenu(anchor);
 }
@@ -412,7 +412,8 @@ function mount(p) {
   const k = baseScale(), cw = Math.round(baseW * k), ch = Math.round(baseW * ratio * k);
   p.bg = mk('canvas', 'bg'); p.bg.width = cw; p.bg.height = ch;
   p.ink = mk('canvas', 'ink'); p.ink.width = cw; p.ink.height = ch; p.ink.dataset.i = p.i;
-  p.el.insertBefore(p.ink, p.el.firstChild); p.el.insertBefore(p.bg, p.ink);
+  p.hl = mk('canvas', 'hlc'); p.hl.width = cw; p.hl.height = ch;
+  p.el.insertBefore(p.ink, p.el.firstChild); p.el.insertBefore(p.hl, p.ink); p.el.insertBefore(p.bg, p.hl);
   const ctx = p.bg.getContext('2d');
   if (pdf) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cw, ch); } else drawPaper(ctx, cw, ch);
   paintBg(p);
@@ -451,8 +452,8 @@ function unmount(p) {
   p.mounted = false;
   if (p.task) { p.task.cancel(); p.task = null; }
   dropHd(p);
-  for (const c of [p.bg, p.ink]) if (c) { c.width = c.height = 0; c.remove(); }
-  p.bg = p.ink = null;
+  for (const c of [p.bg, p.hl, p.ink]) if (c) { c.width = c.height = 0; c.remove(); }
+  p.bg = p.hl = p.ink = null;
 }
 let hdT = 0, hdGen = 0;
 function scheduleHd() { clearTimeout(hdT); hdT = setTimeout(renderHd, 120); }
@@ -460,6 +461,7 @@ function dropHd(p) {
   if (p.hdTask) { p.hdTask.cancel(); p.hdTask = null; }
   if (p.hd) { p.hd.width = 0; p.hd.remove(); p.hd = null; }
   if (p.inkHd) { p.inkHd.width = 0; p.inkHd.remove(); p.inkHd = null; }
+  if (p.hlHd) { p.hlHd.width = 0; p.hlHd.remove(); p.hlHd = null; }
   p.hdR = null;
 }
 function renderHd() {
@@ -490,8 +492,9 @@ function hdPage(p, R, d, gen) {
     const pos = 'position:absolute;left:' + R.x + 'px;top:' + R.y + 'px;width:' + R.w + 'px;height:' + R.h + 'px;pointer-events:none';
     off.className = 'bg hd'; off.style.cssText = pos;
     const ik = document.createElement('canvas'); ik.width = off.width; ik.height = off.height; ik.className = 'inkhd'; ik.style.cssText = pos;
-    p.el.insertBefore(off, p.ink); p.el.insertBefore(ik, p.ink.nextSibling);
-    p.hd = off; p.inkHd = ik; p.hdR = Object.assign({ d }, R);
+    const hk = document.createElement('canvas'); hk.width = off.width; hk.height = off.height; hk.className = 'hlhd'; hk.style.cssText = pos;
+    p.el.insertBefore(off, p.ink); p.el.insertBefore(hk, p.ink); p.el.insertBefore(ik, p.ink.nextSibling);
+    p.hd = off; p.inkHd = ik; p.hlHd = hk; p.hdR = Object.assign({ d }, R);
     drawInk(p.i);
   }).catch(err => {
     if (p.hdTask === t) p.hdTask = null;
@@ -544,32 +547,36 @@ function drawItem(ctx, s, k, fade) {
   }
   ctx.shadowBlur = 0;
 }
-function paintInk(i, ctx, k) {
-  const now = performance.now();
-  for (const s of ink[i] || []) drawItem(ctx, s, k);
+// highlighter goes on its own layer that is multiplied onto the page (text stays black under it);
+// pens go on the layer above, solid, like real ink
+function hlFirst(list) { list = list || []; const h = s => s.t !== 'text' && kindOf(s) === 'hl'; return list.filter(h).concat(list.filter(s => !h(s))); }
+function paintInk(i, ctx, hctx, k) {
+  const now = performance.now(), isHl = s => s.t !== 'text' && kindOf(s) === 'hl';
+  const put = (s, f) => drawItem(isHl(s) ? hctx : ctx, s, k, f);
+  for (const s of ink[i] || []) put(s);
   const fade = tempAlpha(now);
-  for (const t of S.temp) if (t.page === i) drawItem(ctx, t.s, k, fade);
-  if (S.cur && S.curPage === i && S.cur.k !== 'lasso') drawItem(ctx, S.cur, k);
+  for (const t of S.temp) if (t.page === i) put(t.s, fade);
+  if (S.cur && S.curPage === i && S.cur.k !== 'lasso') put(S.cur);
   if (S.cur && S.curPage === i && S.cur.k === 'lasso') {
     const pt = S.cur.p; ctx.globalAlpha = 1; ctx.setLineDash([6, 6]); ctx.strokeStyle = '#2f4fd8'; ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.moveTo(pt[0] * k, pt[1] * k); for (let j = 2; j < pt.length; j += 2) ctx.lineTo(pt[j] * k, pt[j + 1] * k); ctx.stroke(); ctx.setLineDash([]);
   }
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = 1; hctx.globalAlpha = 1; ctx.globalCompositeOperation = hctx.globalCompositeOperation = 'source-over';
 }
 function drawInk(i) {
   const p = pages[i]; if (!p || !p.mounted) return;
-  const c = p.ink, ctx = c.getContext('2d');
-  ctx.globalAlpha = 1; ctx.clearRect(0, 0, c.width, c.height);
-  paintInk(i, ctx, c.width / U);
+  const c = p.ink, ctx = c.getContext('2d'), hx0 = p.hl.getContext('2d');
+  ctx.globalAlpha = hx0.globalAlpha = 1; ctx.clearRect(0, 0, c.width, c.height); hx0.clearRect(0, 0, c.width, c.height);
+  paintInk(i, ctx, hx0, c.width / U);
   const R = p.hdR;
   if (R && p.inkHd) {
-    const k0 = c.width / W;   // the sharp layer covers this part, so leave it empty here
+    const k0 = c.width / W;   // the sharp layers cover this part, so leave it empty here
     ctx.clearRect(R.x * k0 + 1, R.y * k0 + 1, R.w * k0 - 2, R.h * k0 - 2);
-    const h = p.inkHd, hx = h.getContext('2d');
-    hx.setTransform(1, 0, 0, 1, 0, 0); hx.globalAlpha = 1; hx.clearRect(0, 0, h.width, h.height);
-    hx.setTransform(1, 0, 0, 1, -R.x * R.d, -R.y * R.d);
-    paintInk(i, hx, W * R.d / U);
-    hx.setTransform(1, 0, 0, 1, 0, 0);
+    hx0.clearRect(R.x * k0 + 1, R.y * k0 + 1, R.w * k0 - 2, R.h * k0 - 2);
+    const h = p.inkHd, hx = h.getContext('2d'), gx = p.hlHd.getContext('2d');
+    for (const x of [hx, gx]) { x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.clearRect(0, 0, h.width, h.height); x.setTransform(1, 0, 0, 1, -R.x * R.d, -R.y * R.d); }
+    paintInk(i, hx, gx, W * R.d / U);
+    hx.setTransform(1, 0, 0, 1, 0, 0); gx.setTransform(1, 0, 0, 1, 0, 0);
   }
 }
 let rq = 0, rqPages = new Set();
@@ -1006,7 +1013,7 @@ function buildStrip() {
 }
 function renderThumb(b) {
   const i = +b.dataset.i, c = b.querySelector('canvas'), ctx = c.getContext('2d'), cw = c.width, ch = c.height;
-  const inkLayer = () => { const k = cw / U; for (const s of ink[i] || []) drawItem(ctx, s, k); ctx.globalAlpha = 1; };
+  const inkLayer = () => { const k = cw / U; for (const s of hlFirst(ink[i])) drawItem(ctx, s, k); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; };
   if (pdf) {
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cw, ch);
     pdf.getPage(i + 1).then(pg => {
@@ -1045,7 +1052,7 @@ function inkImage(i, w, h, withPaper) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const ctx = c.getContext('2d');
   if (withPaper) drawPaper(ctx, w, h);
-  const k = w / U; for (const s of ink[i] || []) drawItem(ctx, s, k); ctx.globalAlpha = 1;
+  const k = w / U; for (const s of hlFirst(ink[i])) drawItem(ctx, s, k); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   return c;
 }
 function canvasBytes(c, type, q) { return new Promise(ok => c.toBlob(b => b.arrayBuffer().then(a => ok(new Uint8Array(a))), type, q)); }

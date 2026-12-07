@@ -47,7 +47,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--desk);user-selec
 .page canvas{position:absolute;left:0;top:0;width:100%;height:100%}
 html.night .page .bg{filter:invert(1) hue-rotate(180deg)}
 .page .ink{pointer-events:none}
-body.mul .page .ink,body.mul .page .inkhd{mix-blend-mode:multiply}
+body.mul .page .hlc,body.mul .page .hlhd{mix-blend-mode:multiply}
+.page .hlc{pointer-events:none}
 body.write .page .ink{pointer-events:auto;touch-action:none}
 .sel{position:absolute;border:1.5px dashed var(--accent);background:rgba(47,79,216,.06);border-radius:4px;touch-action:none;pointer-events:auto;z-index:2;cursor:move}
 .selbar{position:absolute;display:flex;gap:4px;background:var(--surface);border-radius:12px;padding:5px;box-shadow:0 6px 20px rgba(0,0,0,.22);z-index:3;pointer-events:auto;white-space:nowrap;direction:rtl}
