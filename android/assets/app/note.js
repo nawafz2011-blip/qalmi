@@ -459,7 +459,11 @@ function unmount(p) {
   p.bg = p.hl = p.ink = null;
 }
 let hdT = 0, hdGen = 0;
-function scheduleHd() { clearTimeout(hdT); hdT = setTimeout(renderHd, 120); }
+// The sharp layer is drawn only once the page is still: while a finger is on the screen or the
+// page is still moving, nothing heavy runs, so scrolling and zooming stay smooth.
+let fingers = 0;
+function scheduleHd() { clearTimeout(hdT); hdT = setTimeout(renderHd, 200); }
+function stopHd() { for (const p of pages) if (p.hdTask) { p.hdTask.cancel(); p.hdTask = null; } }
 function dropHd(p) {
   if (p.hdTask) { p.hdTask.cancel(); p.hdTask = null; }
   if (p.hd) { p.hd.width = 0; p.hd.remove(); p.hd = null; }
@@ -468,7 +472,7 @@ function dropHd(p) {
   p.hdR = null;
 }
 function renderHd() {
-  if (pinch || S.pid !== null) { scheduleHd(); return; }
+  if (pinch || pan || fingers > 0 || S.pid !== null) { scheduleHd(); return; }
   const gen = ++hdGen, d = DPR(), box = sc.getBoundingClientRect();
   for (const p of pages) {
     if (!p.mounted) continue;
@@ -480,7 +484,7 @@ function renderHd() {
     R.w = Math.ceil(Math.min(W, x2 - r.left + m)) - R.x; R.h = Math.ceil(Math.min(H, y2 - r.top + m)) - R.y;
     const o = p.hdR;
     if (o && o.x <= x1 - r.left && o.y <= y1 - r.top && o.x + o.w >= x2 - r.left && o.y + o.h >= y2 - r.top) continue;
-    hdPage(p, R, Math.min(d, Math.sqrt(9e6 / (R.w * R.h))), gen);
+    hdPage(p, R, Math.min(d, Math.sqrt(6.5e6 / (R.w * R.h))), gen);
   }
 }
 function hdPage(p, R, d, gen) {
@@ -1015,7 +1019,8 @@ function onScroll() {
   if (c !== lastShown) { lastShown = c; $('pg').textContent = ar(c + 1) + ' / ' + ar(N); markThumb(c); }
   clearTimeout(ps); ps = setTimeout(() => { try { Q.setPage(id, c); } catch (e) {} }, 800);
 }
-sc.addEventListener('scroll', () => { onScroll(); scheduleHd(); }, { passive: true });
+sc.addEventListener('scroll', () => { onScroll(); stopHd(); scheduleHd(); }, { passive: true });
+for (const ev of ['touchstart', 'touchend', 'touchcancel']) sc.addEventListener(ev, e => { fingers = e.touches.length; if (fingers) stopHd(); else scheduleHd(); }, { passive: true, capture: true });
 $('pg').onclick = () => { $('jumpN').value = currentPage() + 1; $('jump').classList.add('on'); };
 $('jumpX').onclick = () => $('jump').classList.remove('on');
 $('jumpGo').onclick = () => { const n = parseInt($('jumpN').value, 10); $('jump').classList.remove('on'); if (n >= 1 && n <= N) scrollToPage(n - 1); };

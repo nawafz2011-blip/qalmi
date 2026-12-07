@@ -18,7 +18,14 @@ const RULES = `أنت «المساعد» داخل تطبيق قلمي، معلّ
 3. إذا الشي مو موجود في الدرس قل بوضوح: «هذا مو في الدرس، لكن...». لا تخترع معلومة ولا رقم.
 4. تأكد من كل خطوة قبل ما تكتبها، وفي الرياضيات والعلوم راجع الحساب والوحدات مرة ثانية.
 5. الحل خطوات مرقّمة قصيرة، والجواب النهائي بالخط العريض. لا تستخدم LaTeX؛ اكتب الكسور مثل ٣/٤ والأس مثل س².
-6. اختصر وخلّك واضح، واستخدم عناوين ## ونقاط - عند الحاجة.`;
+6. اختصر وخلّك واضح، واستخدم عناوين ## ونقاط - عند الحاجة.
+طريقة تفكيرك قبل الجواب (لا تكتبها، طبّقها):
+- صور الصفحات هي الأصل. النص المستخرج تحتها ممكن يكون حروفه مقلوبة أو ناقصة، فاقرأ الصورة بعناية: العنوان، الأهداف، المفردات، الأمثلة المحلولة، الجداول والرسوم.
+- حدّد وش اسم الدرس، وش فكرته الرئيسية، وش الطريقة اللي يستخدمها الكتاب في أمثلته (مثلاً خطة «إنشاء جدول» أو خطوات معيّنة)، وامشِ عليها نفسها.
+- إذا سؤال الطالب ناقص أو مو واضح، افهمه من الصفحة اللي هو فاتحها.
+- بعد ما تحل: تحقّق من الجواب بطريقة ثانية (عوّض، أو قارن بمثال الكتاب، أو راجع الوحدات). إذا لقيت غلط صحّحه قبل ما تكتب.
+- قرّب الفكرة بمثال من حياة الطالب اليومية في السعودية إذا ساعد.
+- اختم الشرح بسؤال قصير واحد تتأكد فيه إن الطالب فهم.`;
 const RULES_LOCAL = `أنت معلّم سعودي. اكتب بالعربي فقط، باختصار ووضوح.
 - اعتمد على نص صفحات الكتاب المرفق، وامشِ على طريقة الدرس، واذكر رقم الصفحة.
 - إذا الشي مو في الكتاب قل ذلك، ولا تخترع.
@@ -54,14 +61,15 @@ function engine() {
 
 async function gemini(contents, sys, onText, signal) {
   let last = '', busy = 0;
-  const order = GEMINI.slice(); const good = LS.get('gm', ''); if (good && order.includes(good)) order.splice(order.indexOf(good), 1), order.unshift(good);
+  const order = (LS.get('smart', false) ? ['gemini-pro-latest', 'gemini-2.5-pro'] : []).concat(GEMINI); const good = LS.get('gm', ''); if (good && order.includes(good) && (!LS.get('smart', false) || /pro/.test(good))) order.splice(order.indexOf(good), 1), order.unshift(good);
   for (let round = 0; round < 2; round++) for (const m of order) {
     if (signal.aborted) throw new DOMException('stop', 'AbortError');
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:streamGenerateContent?alt=sse`, {
       method: 'POST', signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key() },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents, generationConfig: { temperature: 0.3 } })
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents, generationConfig: { temperature: 0.2 } })
     });
     if (r.status === 404) { last = 'model'; continue; }
+    if ((r.status === 429 || r.status === 403) && /pro/.test(m)) continue;   // Pro's free limit is small: fall back to Flash
     if (r.status >= 500 || (r.status === 429 && /high demand|overload|unavailable/i.test(await r.clone().text()))) { busy++; onText('⏳ Gemini مشغول، أجرب نموذج ثاني…'); await new Promise(z => setTimeout(z, 700 * (round + 1))); continue; }
     if (!r.ok) {
       let msg = ''; try { msg = (await r.json()).error.message; } catch (e) {}
@@ -220,6 +228,13 @@ function showSet(v) {
       } catch (e) { lbl.textContent = 'ما كمل التحميل: ' + (e.message || e) + ' — جرب مرة ثانية.'; dl.style.display = ''; dl.dataset.sure = ''; dl.textContent = 'حاول مرة ثانية'; }
     };
   }
+  el('h4', '', S, 'Gemini: سريع ولا أذكى؟');
+  const r5 = el('div', 'row', S);
+  for (const [v, t] of [[false, 'سريع'], [true, 'أذكى (أبطأ شوي)']]) {
+    const b = el('button', LS.get('smart', false) === v ? 'on' : '', r5, t);
+    b.onclick = () => { LS.set('smart', v); LS.set('gm', ''); showSet(true); };
+  }
+  el('small', '', S, 'أذكى: يستخدم Gemini Pro، يفكّر أكثر في المسائل الصعبة. حده المجاني أقل، وإذا خلص يرجع للسريع تلقائي.');
   el('h4', '', S, 'أي واحد أستخدم؟');
   const r4 = el('div', 'row', S);
   for (const [v, t] of [['auto', 'تلقائي'], ['gemini', 'Gemini'], ['local', 'بدون نت']]) {
@@ -295,7 +310,7 @@ async function gather(eng, extra) {
   for (const i of pages) {
     const t = await q.pageText(i);
     if (t) texts.push(`--- صفحة ${ar(i + 1)} ---\n${t}`);
-    if (eng === 'gemini') imgs.push({ page: i, b64: await q.pageImage(i, i === cur ? 1300 : 950) });
+    if (eng === 'gemini') imgs.push({ page: i, b64: await q.pageImage(i, i === cur ? 1600 : 1100) });
   }
   let ctx = `اسم الملف: ${q.meta?.title || ''}\nالطالب الآن في صفحة ${ar(cur + 1)}. صفحات الدرس المرفقة: ${pages.map(i => ar(i + 1)).join('، ')}.\n`;
   let body = texts.join('\n\n');
