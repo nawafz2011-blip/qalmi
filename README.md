@@ -13,7 +13,7 @@
 
 ## الملفات
 
-- `apk/Qalami.apk`: تطبيق أندرويد جاهز للتثبيت (أندرويد ٧ وفوق، وأجهزة هواوي بنظام HarmonyOS 4 أو أقدم).
+- **التطبيق:** نزّل آخر نسخة من https://github.com/nawafz2011-blip/qalmi/releases/latest/download/Qalami.apk (أندرويد ٧ وفوق، وأجهزة هواوي بنظام HarmonyOS 4 أو أقدم). بعد أول تثبيت، التطبيق يحدّث نفسه.
 - `android/`: كود التطبيق. متصفح بسيط يضيف شريط الأقلام لكل صفحة.
 - `web/index.html`: نسخة الموقع، فيها ورقة تجربة وكود الإشارة المرجعية اللي تشغّل الأقلام في أي متصفح.
 - `android/assets/qalami.js`: أداة الأقلام نفسها، ومأخوذة من `web/index.html`.
@@ -27,4 +27,21 @@ cd android
 ANDROID_HOME=/path/to/android-sdk ./build.sh
 ```
 
-أول مرة يسوي مفتاح توقيع اسمه `qalami.keystore`. احتفظ فيه: التحديثات لازم تتوقّع بنفس المفتاح.
+مفتاح التوقيع محفوظ مشفّر في `android/signing/qalami.keystore.enc`، وكلمة سر التوقيع عند صاحب المستودع.
+لازم كل نسخة تتوقّع بنفس المفتاح، وإلا أندرويد يرفض التحديث.
+
+```
+QALAMI_KEY_PASS=... ANDROID_HOME=/path/to/android-sdk ./build.sh
+```
+
+## نشر تحديث
+
+1. زِد `android:versionCode` (و `versionName`) في `android/AndroidManifest.xml`، وارفع الكود على `main`.
+2. شغّل:
+
+```
+QALAMI_KEY_PASS=... ANDROID_HOME=/path/to/android-sdk ./android/release.sh "وش الجديد"
+```
+
+السكربت يبني التطبيق، وينشر Release فيه `Qalami.apk` و `version.json`.
+التطبيق يشيك على `version.json` كل ما ينفتح، وإذا لقى نسخة أحدث يعرض «حدّث الحين».

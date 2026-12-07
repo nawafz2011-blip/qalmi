@@ -19,6 +19,7 @@ li small{display:block;color:#6b7390;direction:ltr;text-align:right;overflow:hid
 li button{background:none;color:#b4233a;height:44px;padding:0 14px;font-weight:600}
 .empty{color:#4a5270;background:#fff;border:1px dashed #cfdcf3;border-radius:12px;padding:16px}
 .mac{display:block;width:100%;height:auto;margin-top:16px;padding:16px 18px;text-align:right;background:#fff;color:#1d3fbf;border:2px solid #1d3fbf;font-size:19px}.mac small{display:block;font:15px system-ui;color:#4a5270;margin-top:2px}
+.ver{margin-top:28px;color:#6b7390;font-size:15px}.link{background:none;color:#1d3fbf;height:44px;padding:0 6px;font-size:15px;text-decoration:underline}
 .tip{color:#4a5270;font-size:15px}
 mark{background:#ffe14d;padding:0 .2em;border-radius:3px}
 </style></head><body>
@@ -30,6 +31,7 @@ mark{background:#ffe14d;padding:0 .2em;border-radius:3px}
 <ul id="list"></ul>
 <h2>طريقة الاستخدام</h2>
 <p class="tip">شريط الأقلام يطلع على يسار كل صفحة. <mark>العين مفتوحة</mark> تتصفح، <mark>العين مقفلة</mark> تكتب. اختيارك لأي قلم يقفل العين لحالها. اضغط النجمة فوق عشان تحفظ الموقع هنا، وزر القلم فوق يخفي الشريط ويرجعه.</p>
+<p class="ver"><span id="ver"></span> · <button id="upd" type="button" class="link">تحقق من التحديث</button></p>
 </div>
 <script>
 {
@@ -45,6 +47,8 @@ function render(){
 }
 document.getElementById('f').addEventListener('submit',e=>{e.preventDefault();const v=document.getElementById('q').value.trim();if(v)QalamiApp.open(v)});
 document.getElementById('mac').addEventListener('click',()=>QalamiApp.openMac());
+try{document.getElementById('ver').textContent='النسخة '+QalamiApp.version()}catch(e){}
+document.getElementById('upd').addEventListener('click',()=>QalamiApp.checkUpdate());
 render();
 }
 </script>

@@ -8,6 +8,11 @@ javac -source 11 -target 11 -encoding UTF-8 -classpath $JAR -d build/classes bui
 $BT/d8 --release --min-api 24 --lib $JAR --output build/dex build/classes/com/qalami/app/*.class
 cp build/base.apk build/unsigned.apk && (cd build/dex && zip -q ../unsigned.apk classes.dex)
 $BT/zipalign -f -p 4 build/unsigned.apk build/aligned.apk
-[ -f qalami.keystore ] || keytool -genkeypair -keystore qalami.keystore -storepass qalami123 -keypass qalami123 -alias qalami -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Qalami" >/dev/null 2>&1
-$BT/apksigner sign --ks qalami.keystore --ks-pass pass:qalami123 --key-pass pass:qalami123 --out Qalami.apk build/aligned.apk
+# Signing: the key lives encrypted in signing/. QALAMI_KEY_PASS unlocks it and signs with it.
+[ -n "$QALAMI_KEY_PASS" ] || { echo "Set QALAMI_KEY_PASS (the signing password)"; exit 1; }
+if [ ! -f qalami.keystore ]; then
+  openssl enc -d -aes-256-cbc -pbkdf2 -iter 300000 -in signing/qalami.keystore.enc -out qalami.keystore -pass env:QALAMI_KEY_PASS
+fi
+$BT/apksigner sign --ks qalami.keystore --ks-pass env:QALAMI_KEY_PASS --key-pass env:QALAMI_KEY_PASS --out Qalami.apk build/aligned.apk
+rm -f Qalami.apk.idsig
 $BT/apksigner verify Qalami.apk && ls -la Qalami.apk

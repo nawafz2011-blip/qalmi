@@ -46,6 +46,7 @@ public class MainActivity extends Activity {
     String toolJs = "";
     volatile boolean onHome = false;
     ValueCallback<Uri[]> fileCb;
+    Updater updater;
 
     int dp(float v) {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics());
@@ -69,6 +70,8 @@ public class MainActivity extends Activity {
         super.onCreate(saved);
         prefs = getSharedPreferences("qalami", MODE_PRIVATE);
         toolJs = readAsset("qalami.js");
+        updater = new Updater(this);
+        if (saved == null) updater.check(false);
         getWindow().setStatusBarColor(0xFF1D3FBF);
 
         LinearLayout root = new LinearLayout(this);
@@ -206,6 +209,12 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        if (updater != null) updater.resume();
+    }
+
+    @Override
     protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         if (i.getData() != null) web.loadUrl(i.getData().toString());
@@ -317,6 +326,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void open(String text) {
             if (onHome) runOnUiThread(() -> go(text));
+        }
+
+        @JavascriptInterface
+        public String version() {
+            return Updater.currentName(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void checkUpdate() {
+            if (onHome) runOnUiThread(() -> updater.check(true));
         }
 
         @JavascriptInterface
