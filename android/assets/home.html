@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>قلمي</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:17px/1.6 system-ui,sans-serif;background:#f3f6fc;color:#14182b}
+.top{background:#1d3fbf;color:#fff;padding:40px 24px 70px}
+h1{margin:0;font-size:44px;line-height:1.1}
+.top p{margin:8px 0 0;color:#dfe6ff}
+.wrap{max-width:760px;margin:-44px auto 0;padding:0 16px 40px}
+form{display:flex;gap:8px;background:#fff;padding:10px;border-radius:14px;box-shadow:0 10px 30px rgba(10,20,60,.18)}
+input{flex:1;min-width:0;font:17px system-ui;border:1px solid #cfdcf3;border-radius:10px;padding:0 14px;height:50px;direction:ltr;text-align:right}
+button{font:700 17px system-ui;border:0;border-radius:10px;background:#1d3fbf;color:#fff;padding:0 20px;height:50px}
+h2{font-size:20px;margin:28px 0 10px}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #dfe6f5;border-radius:12px;margin-bottom:8px}
+li a{flex:1;min-width:0;padding:14px 16px;color:#14182b;text-decoration:none}
+li small{display:block;color:#6b7390;direction:ltr;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+li button{background:none;color:#b4233a;height:44px;padding:0 14px;font-weight:600}
+.empty{color:#4a5270;background:#fff;border:1px dashed #cfdcf3;border-radius:12px;padding:16px}
+.tip{color:#4a5270;font-size:15px}
+mark{background:#ffe14d;padding:0 .2em;border-radius:3px}
+</style></head><body>
+<div class="top"><h1>قلمي</h1><p>افتح كتابك أو واجبك واكتب عليه مباشرة.</p></div>
+<div class="wrap">
+<form id="f"><input id="q" type="text" inputmode="url" autocomplete="off" placeholder="رابط الموقع أو كلمة بحث"><button>افتح</button></form>
+<h2>مواقعي المحفوظة</h2>
+<ul id="list"></ul>
+<h2>طريقة الاستخدام</h2>
+<p class="tip">شريط الأقلام يطلع على يسار كل صفحة. <mark>العين مفتوحة</mark> تتصفح، <mark>العين مقفلة</mark> تكتب. اختيارك لأي قلم يقفل العين لحالها. اضغط النجمة فوق عشان تحفظ الموقع هنا، وزر القلم فوق يخفي الشريط ويرجعه.</p>
+</div>
+<script>
+{
+const list=document.getElementById('list');
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function render(){
+ let items=[];try{items=JSON.parse(QalamiApp.list())}catch(e){}
+ if(!items.length){list.innerHTML='<li class="empty">ما فيه مواقع محفوظة. افتح موقع واضغط النجمة فوق.</li>';return}
+ list.innerHTML=items.map((b,i)=>'<li><a href="#" data-i="'+i+'">'+esc(b.title||b.url)+'<small>'+esc(b.url)+'</small></a><button data-d="'+i+'">حذف</button></li>').join('');
+ list.onclick=e=>{const a=e.target.closest('[data-i]'),d=e.target.closest('[data-d]');
+  if(a){e.preventDefault();QalamiApp.open(items[a.dataset.i].url)}
+  if(d){QalamiApp.remove(items[d.dataset.d].url);render()}};
+}
+document.getElementById('f').addEventListener('submit',e=>{e.preventDefault();const v=document.getElementById('q').value.trim();if(v)QalamiApp.open(v)});
+render();
+}
+</script>
+</body></html>
