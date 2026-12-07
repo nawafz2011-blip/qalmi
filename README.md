@@ -13,7 +13,7 @@
 
 ## الملفات
 
-- **التطبيق:** نزّل آخر نسخة من https://github.com/nawafz2011-blip/qalmi/releases/latest/download/Qalami.apk (أندرويد ٧ وفوق، وأجهزة هواوي بنظام HarmonyOS 4 أو أقدم). بعد أول تثبيت، التطبيق يحدّث نفسه.
+- **التطبيق:** نزّل آخر نسخة من https://raw.githubusercontent.com/nawafz2011-blip/qalmi/main/update/Qalami.apk (أندرويد ٧ وفوق، وأجهزة هواوي بنظام HarmonyOS 4 أو أقدم). بعد أول تثبيت، التطبيق يحدّث نفسه.
 - `android/`: كود التطبيق. متصفح بسيط يضيف شريط الأقلام لكل صفحة.
 - `web/index.html`: نسخة الموقع، فيها ورقة تجربة وكود الإشارة المرجعية اللي تشغّل الأقلام في أي متصفح.
 - `android/assets/qalami.js`: أداة الأقلام نفسها، ومأخوذة من `web/index.html`.
@@ -43,5 +43,5 @@ QALAMI_KEY_PASS=... ANDROID_HOME=/path/to/android-sdk ./build.sh
 QALAMI_KEY_PASS=... ANDROID_HOME=/path/to/android-sdk ./android/release.sh "وش الجديد"
 ```
 
-السكربت يبني التطبيق، وينشر Release فيه `Qalami.apk` و `version.json`.
+السكربت يبني التطبيق، ويحط `Qalami.apk` و `version.json` في مجلد `update/`، ويرفعهم على `main`.
 التطبيق يشيك على `version.json` كل ما ينفتح، وإذا لقى نسخة أحدث يعرض «حدّث الحين».

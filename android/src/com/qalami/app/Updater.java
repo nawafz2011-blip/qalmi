@@ -30,9 +30,9 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
 
-/** Checks GitHub Releases for a newer build, downloads it, verifies it and asks Android to install it. */
+/** Checks the repo's update/ folder for a newer build, downloads it, verifies it and asks Android to install it. */
 public class Updater {
-    static final String BASE = "https://github.com/nawafz2011-blip/qalmi/releases/latest/download/";
+    static final String BASE = "https://raw.githubusercontent.com/nawafz2011-blip/qalmi/main/update/";
     static final String ACTION = "com.qalami.app.INSTALL_RESULT";
 
     final Activity a;
