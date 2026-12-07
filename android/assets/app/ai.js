@@ -1,0 +1,367 @@
+// «المساعد» — explains the lesson, solves a question, draws, quizzes.
+// Two brains: Gemini (the student's own free Google key, sees the pages as pictures)
+// and a small model that lives on the tablet (works offline, reads the book's text).
+const Q = window.QalamiApp || {}, N = () => window.QNote;
+const LS = { get: (k, d) => { try { const v = localStorage.getItem('qalami:ai:' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set: (k, v) => { try { localStorage.setItem('qalami:ai:' + k, JSON.stringify(v)); } catch (e) {} } };
+const MODEL_URL = 'https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf';
+const GEMINI = ['gemini-flash-latest', 'gemini-2.5-flash'];
+const el = (tag, cls, par, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (par) par.appendChild(e); return e; };
+const key = () => { try { return (Q.aiKey && Q.aiKey()) || LS.get('key', ''); } catch (e) { return ''; } };
+const setKey = k => { try { if (Q.setAiKey) return Q.setAiKey(k); } catch (e) {} LS.set('key', k); };
+
+// ---------- how it should teach ----------
+const RULES = `أنت «المساعد» داخل تطبيق قلمي، معلّم سعودي صبور يشرح لطالب بالعربي الفصيح البسيط.
+قواعد لازم تلتزم فيها في كل المواد (رياضيات، علوم، لغتي، اجتماعيات، دراسات إسلامية، إنجليزي...):
+1. صفحات الكتاب المرفقة هي المرجع الأول. اقرأ الدرس منها قبل أي جواب، وخلّ شرحك وحلّك على نفس طريقة الدرس ومصطلحاته وأمثلته وقوانينه.
+2. اذكر رقم الصفحة اللي أخذت منها، مثل (ص ١٢).
+3. إذا الشي مو موجود في الدرس قل بوضوح: «هذا مو في الدرس، لكن...». لا تخترع معلومة ولا رقم.
+4. تأكد من كل خطوة قبل ما تكتبها، وفي الرياضيات والعلوم راجع الحساب والوحدات مرة ثانية.
+5. الحل خطوات مرقّمة قصيرة، والجواب النهائي بالخط العريض. لا تستخدم LaTeX؛ اكتب الكسور مثل ٣/٤ والأس مثل س².
+6. اختصر وخلّك واضح، واستخدم عناوين ## ونقاط - عند الحاجة.`;
+const RULES_LOCAL = `أنت معلّم سعودي. اكتب بالعربي فقط، باختصار ووضوح.
+- اعتمد على نص صفحات الكتاب المرفق، وامشِ على طريقة الدرس، واذكر رقم الصفحة.
+- إذا الشي مو في الكتاب قل ذلك، ولا تخترع.
+- في الحساب: فكّر خطوة خطوة وتأكد من كل عملية قبل ما تكتب الجواب.
+- الجواب النهائي بالخط العريض.`;
+const DRAW = `\nإذا احتاج الشرح رسمة، ارسمها كود SVG داخل كتلة \`\`\`svg (عرض 600 تقريبًا، خلفية بيضاء، خطوط واضحة، نصوص عربية direction="rtl" بخط 18 أو أكبر، ألوان قليلة). لا تضع روابط خارجية.`;
+
+// ---------- the lesson around the page you are on ----------
+const HEAD = /(^|\n)\s*(الدرس|درس|الفصل|الوحدة|Lesson|Unit|Chapter)\s*[\d٠-٩:\-–]/i;
+async function lesson(cur, max = 6) {
+  const q = N(); if (!q.isPdf) return [cur];
+  const txt = {}; const T = async i => txt[i] != null ? txt[i] : (txt[i] = await q.pageText(i));
+  const isHead = async i => { const t = (await T(i)).slice(0, 260); return HEAD.test(t) || HEAD.test([...t].reverse().join('')) || /(^|\n)[^\n]{0,12}(درس|دسر|سرد|سرد)[^\n]{0,3}\s*[\d٠-٩]/.test(t); };
+  let a = cur;
+  for (let i = cur; i >= Math.max(0, cur - max + 1); i--) { if (await isHead(i)) { a = i; break; } if (i === Math.max(0, cur - max + 1)) a = Math.max(0, cur - 1); }
+  let b = cur;
+  for (let i = cur + 1; i < Math.min(q.pages, a + max); i++) { if (await isHead(i)) break; b = i; }
+  const out = []; for (let i = a; i <= b; i++) out.push(i);
+  return out;
+}
+
+// ---------- engines ----------
+let wl = null, wlLoading = null, ctl = null;
+const localReady = () => LS.get('localReady', false);
+function engine() {
+  const pref = LS.get('engine', 'auto');
+  if (pref === 'gemini') return key() ? 'gemini' : 'none';
+  if (pref === 'local') return localReady() ? 'local' : 'none';
+  if (key() && navigator.onLine) return 'gemini';
+  if (localReady()) return 'local';
+  return key() ? 'gemini' : 'none';
+}
+
+async function gemini(contents, sys, onText, signal) {
+  let last = '';
+  for (const m of GEMINI) {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:streamGenerateContent?alt=sse`, {
+      method: 'POST', signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key() },
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents, generationConfig: { temperature: 0.3 } })
+    });
+    if (r.status === 404) { last = 'model'; continue; }
+    if (!r.ok) {
+      let msg = ''; try { msg = (await r.json()).error.message; } catch (e) {}
+      if (r.status === 400 && /key/i.test(msg)) throw new Error('المفتاح غلط. افتح الإعدادات وحطه من جديد.');
+      if (r.status === 403) throw new Error('المفتاح مو مسموح له. تأكد إنه من Google AI Studio.');
+      if (r.status === 429) throw new Error('خلص الحد المجاني لهذي الدقيقة. انتظر شوي وجرب.');
+      throw new Error('Gemini: ' + (msg || r.status));
+    }
+    const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '', all = '';
+    for (;;) {
+      const { value, done } = await rd.read(); if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let n; while ((n = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, n).trim(); buf = buf.slice(n + 1);
+        if (!line.startsWith('data:')) continue;
+        try { const j = JSON.parse(line.slice(5)); const p = j.candidates?.[0]?.content?.parts || []; for (const x of p) if (x.text && !x.thought) { all += x.text; onText(all); } } catch (e) {}
+      }
+    }
+    return all;
+  }
+  throw new Error('ما لقيت نموذج Gemini شغال' + (last ? '' : ''));
+}
+
+async function loadLocal(onProg) {
+  if (wl && wl.isModelLoaded()) return wl;
+  if (wlLoading) return wlLoading;
+  wlLoading = (async () => {
+    const { Wllama } = await import('./wllama/index.js');
+    const w = new Wllama({ default: new URL('wllama/wllama.wasm', location.href).href }, { suppressNativeLog: true });
+    await w.loadModelFromUrl(MODEL_URL, { n_ctx: 6144, n_gpu_layers: 0, progressCallback: ({ loaded, total }) => onProg && onProg(loaded, total) });
+    wl = w; LS.set('localReady', true); return w;
+  })();
+  try { return await wlLoading; } finally { wlLoading = null; }
+}
+async function local(messages, onText, signal) {
+  const w = await loadLocal(p => onText('⏳ أجهّز العقل… ' + Math.round(100 * p) + '٪'));
+  let all = '';
+  const clean = s => s.replace(/<think>[\s\S]*?(<\/think>|$)/g, '').trimStart();
+  await w.createChatCompletion({ messages, stream: true, max_tokens: 700, temperature: 0.15, top_k: 20, top_p: 0.8, abortSignal: signal,
+    chat_template_kwargs: { enable_thinking: false },
+    onData: c => { const t = c.choices?.[0]?.delta?.content; if (t) { all += t; onText(clean(all)); } } });
+  return clean(all);
+}
+
+// ---------- the panel ----------
+const css = `
+.aiB{color:#7c3aed !important}
+.aip{position:fixed;top:50px;right:0;bottom:0;width:390px;max-width:100vw;background:var(--surface);border-left:1px solid var(--line);z-index:8;display:none;flex-direction:column;font-family:var(--font);color:var(--ink);box-shadow:-6px 0 24px rgba(16,24,64,.12);direction:rtl}
+.aip.on{display:flex}
+.aip header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.aip header b{font-size:17px;flex:1;display:flex;gap:8px;align-items:center}
+.aip .eng{font-size:12px;font-weight:600;padding:3px 9px;border-radius:20px;background:var(--chip);color:var(--soft)}
+.aip .eng.g{background:#e8f0fe;color:#1a56db}.aip .eng.l{background:#e7f8ee;color:#0f7a3e}
+.aip button.x{all:unset;cursor:pointer;width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-size:18px;color:var(--soft)}
+.aip button.x:active{background:var(--chip)}
+.aip .chips{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.aip .chips button{all:unset;cursor:pointer;font-size:13.5px;font-weight:600;padding:7px 11px;border-radius:10px;background:var(--chip);color:var(--ink)}
+.aip .chips button:active{filter:brightness(.92)}
+.aip .chips button.pri{background:#7c3aed;color:#fff}
+.aip .log{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px;user-select:text;-webkit-user-select:text}
+.aip .m{max-width:94%;padding:9px 12px;border-radius:14px;font-size:15px;line-height:1.75;word-wrap:break-word}
+.aip .m.u{align-self:flex-start;max-width:80%;background:#7c3aed;color:#fff;border-bottom-right-radius:4px}
+.aip .m.a{align-self:flex-end;background:var(--chip);border-bottom-left-radius:4px;width:94%;box-sizing:border-box}
+.aip .m.e{background:#fde8e8;color:#9b1c1c}
+.aip .m img.shot{width:100%;border-radius:8px;display:block;margin-top:6px}
+.aip .m h2,.aip .m h3{font-size:16px;margin:8px 0 4px}.aip .m p{margin:4px 0}.aip .m ul,.aip .m ol{margin:4px 0;padding-right:20px}
+.aip .m table{border-collapse:collapse;margin:6px 0;font-size:14px}.aip .m td,.aip .m th{border:1px solid var(--line);padding:4px 7px}
+.aip .m .fig{background:#fff;border-radius:10px;padding:6px;margin:6px 0;text-align:center}.aip .m .fig img{max-width:100%}
+.aip .m code{background:rgba(0,0,0,.06);padding:0 4px;border-radius:4px}
+.aip .src{font-size:12px;color:var(--soft);margin-top:6px}
+.aip footer{display:flex;gap:6px;padding:10px;border-top:1px solid var(--line);align-items:flex-end}
+.aip textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:12px;padding:9px 11px;font:15px var(--font);background:var(--surface);color:var(--ink);max-height:120px;min-height:22px;outline:none}
+.aip footer button{all:unset;cursor:pointer;height:40px;padding:0 14px;border-radius:12px;background:#7c3aed;color:#fff;font-weight:700;font-size:14px}
+.aip footer button.stop{background:#dc2626}
+.aip .set{padding:12px;display:none;flex-direction:column;gap:10px;border-bottom:1px solid var(--line);font-size:14px;overflow-y:auto;max-height:60%}
+.aip .set.on{display:flex}
+.aip .set h4{margin:4px 0 0;font-size:14.5px}
+.aip .set input{border:1px solid var(--line);border-radius:10px;padding:9px;font:14px var(--font);direction:ltr;background:var(--surface);color:var(--ink)}
+.aip .set .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.aip .set button{all:unset;cursor:pointer;padding:8px 12px;border-radius:10px;background:var(--chip);font-weight:600;font-size:13.5px}
+.aip .set button.on{background:#7c3aed;color:#fff}
+.aip .set small{color:var(--soft);line-height:1.6}
+.aip .bar2{height:8px;background:var(--chip);border-radius:6px;overflow:hidden}.aip .bar2 i{display:block;height:100%;width:0;background:#7c3aed;transition:width .3s}
+@media (max-width:700px){.aip{width:100vw;top:50px}}
+`;
+const st = el('style', '', document.head); st.textContent = css;
+const SPARK = 'M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8zM5 15l.6 1.4L7 17l-1.4.6L5 19l-.6-1.4L3 17l1.4-.6z';
+const tabs = document.getElementById('tabs');
+const btn = el('button', 'ib aiB'); btn.type = 'button'; btn.title = 'المساعد'; btn.setAttribute('aria-label', 'المساعد');
+btn.innerHTML = `<svg viewBox="0 0 24 24"><path d="${SPARK}"/></svg>`;
+tabs.insertBefore(btn, tabs.lastElementChild);
+
+const P = el('div', 'aip', document.body);
+const hd = el('header', '', P); const title = el('b', '', hd, 'المساعد'); const engTag = el('span', 'eng', title);
+const gear = el('button', 'x', hd, '⚙'); gear.title = 'الإعدادات';
+const clr = el('button', 'x', hd, '🗑'); clr.title = 'محادثة جديدة';
+const xb = el('button', 'x', hd, '✕');
+const S = el('div', 'set', P);
+const chips = el('div', 'chips', P);
+const log = el('div', 'log', P);
+const ft = el('footer', '', P);
+const ta = el('textarea', '', ft); ta.rows = 1; ta.placeholder = 'اسأل عن الدرس…';
+const send = el('button', '', ft, 'أرسل');
+
+let open = false;
+function toggle(v) {
+  open = v == null ? !open : v; P.classList.toggle('on', open); btn.classList.toggle('on', open);
+  const sc = document.getElementById('sc'), wide = innerWidth > 900;
+  document.body.classList.toggle('ai-on', open);
+  if (sc) { sc.style.right = open && wide ? '390px' : ''; try { N().onLayout(); } catch (e) {} }
+  if (open) { paintEng(); if (engine() === 'none') showSet(true); }
+}
+btn.onclick = () => toggle(); xb.onclick = () => toggle(false);
+gear.onclick = () => showSet(!S.classList.contains('on'));
+clr.onclick = () => { stop(); hist = []; log.textContent = ''; hello(); };
+
+function paintEng() {
+  const e = engine();
+  engTag.className = 'eng ' + (e === 'gemini' ? 'g' : e === 'local' ? 'l' : '');
+  engTag.textContent = e === 'gemini' ? 'Gemini' : e === 'local' ? 'بدون نت' : 'غير مفعّل';
+}
+
+// settings
+function showSet(v) {
+  S.classList.toggle('on', v); if (!v) return; S.textContent = '';
+  el('h4', '', S, '١) Gemini — الأذكى، يشوف صفحات الكتاب وخطك (يحتاج نت)');
+  el('small', '', S, 'مجاني من قوقل: افتح الرابط، سجّل بحساب قوقل، اضغط Create API key، انسخه وحطه هنا. المفتاح يبقى في جهازك بس.');
+  const r1 = el('div', 'row', S);
+  const go = el('button', '', r1, 'جيب مفتاح مجاني ↗');
+  go.onclick = () => { const u = 'https://aistudio.google.com/apikey'; try { if (Q.openExternal) Q.openExternal(u); else window.open(u); } catch (e) { window.open(u); } };
+  const inp = el('input', '', S); inp.placeholder = 'AIza…'; inp.value = key() ? key().slice(0, 6) + '••••••' : '';
+  inp.onfocus = () => { if (inp.value.includes('•')) inp.value = ''; };
+  const r2 = el('div', 'row', S);
+  const sv = el('button', 'on', r2, 'احفظ المفتاح');
+  sv.onclick = () => { const v = inp.value.trim(); if (v.includes('•')) return; setKey(v); paintEng(); showSet(true); N().say(v ? 'انحفظ المفتاح' : 'انحذف المفتاح'); };
+
+  el('h4', '', S, '٢) بدون نت — عقل صغير داخل الجهاز');
+  el('small', '', S, 'يشتغل بدون إنترنت ويقرأ كلام الكتاب (ما يشوف الصور ولا خط اليد). تحميل مرة وحدة ~١.١ جيجا، الأفضل على واي فاي.');
+  const r3 = el('div', 'row', S);
+  const pb = el('div', 'bar2', S); const pi = el('i', '', pb); pb.style.display = 'none';
+  if (localReady()) {
+    el('span', '', r3, '✓ جاهز');
+    const del = el('button', '', r3, 'احذفه من الجهاز');
+    del.onclick = async () => { try { const { Wllama } = await import('./wllama/index.js'); const w = wl || new Wllama({ default: new URL('wllama/wllama.wasm', location.href).href }); await w.cacheManager.clear(); } catch (e) {} wl = null; LS.set('localReady', false); paintEng(); showSet(true); };
+  } else {
+    const dl = el('button', 'on', r3, 'حمّل العقل (١.١ جيجا)');
+    dl.onclick = async () => {
+      if (dl.dataset.sure !== '1') { dl.dataset.sure = '1'; dl.textContent = 'متأكد؟ اضغط مرة ثانية'; return; }
+      dl.style.display = 'none'; pb.style.display = 'block';
+      const lbl = el('small', '', S, 'يحمّل…');
+      try {
+        await loadLocal((l, t) => { const p = t ? l / t : 0; pi.style.width = (p * 100).toFixed(1) + '%'; lbl.textContent = `يحمّل… ${(l / 1048576).toFixed(0)} / ${(t / 1048576).toFixed(0)} م.ب`; });
+        paintEng(); showSet(true); N().say('العقل جاهز');
+      } catch (e) { lbl.textContent = 'ما كمل التحميل: ' + (e.message || e) + ' — جرب مرة ثانية.'; dl.style.display = ''; dl.dataset.sure = ''; dl.textContent = 'حاول مرة ثانية'; }
+    };
+  }
+  el('h4', '', S, 'أي واحد أستخدم؟');
+  const r4 = el('div', 'row', S);
+  for (const [v, t] of [['auto', 'تلقائي'], ['gemini', 'Gemini'], ['local', 'بدون نت']]) {
+    const b = el('button', LS.get('engine', 'auto') === v ? 'on' : '', r4, t);
+    b.onclick = () => { LS.set('engine', v); paintEng(); showSet(true); };
+  }
+  el('small', '', S, 'تلقائي: Gemini إذا فيه نت ومفتاح، وإلا العقل اللي في الجهاز.');
+}
+
+// ---------- messages ----------
+function esc(s) { return s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]); }
+function inline(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>'); }
+function svgSafe(s) {
+  if (!/^\s*<svg[\s>]/i.test(s)) return null;
+  if (/<script|on\w+\s*=|href\s*=\s*["']?\s*(?!#)|<foreignObject/i.test(s)) s = s.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son\w+\s*=\s*("[^"]*"|'[^']*')/gi, '').replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, '').replace(/(xlink:)?href\s*=\s*("[^#"][^"]*"|'[^#'][^']*')/gi, '');
+  if (!/xmlns=/.test(s)) s = s.replace(/<svg/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
+}
+function md(t) {
+  const out = []; const parts = t.split(/```(\w*)\n?([\s\S]*?)(?:```|$)/);
+  for (let k = 0; k < parts.length; k += 3) {
+    out.push(mdText(parts[k]));
+    if (k + 2 < parts.length) {
+      const lang = parts[k + 1], body = parts[k + 2];
+      const u = (lang === 'svg' || lang === 'xml' || lang === 'html') && svgSafe(body);
+      if (u) out.push(`<div class="fig"><img src="${u}"></div>`);
+      else if (lang === 'svg') out.push('<div class="fig">✏️ يرسم…</div>');
+      else out.push('<pre><code>' + esc(body) + '</code></pre>');
+    }
+  }
+  return out.join('');
+}
+function mdText(t) {
+  const L = t.split('\n'); let h = '', list = null, tbl = null;
+  const close = () => { if (list) { h += `</${list}>`; list = null; } if (tbl) { h += '</table>'; tbl = null; } };
+  for (const raw of L) {
+    const l = raw.trimEnd(); let m;
+    if (/^\s*\|/.test(l)) { if (/^\s*\|[\s:\-|]+\|\s*$/.test(l)) continue; if (!tbl) { close(); h += '<table>'; tbl = 1; } h += '<tr>' + l.trim().replace(/^\||\|$/g, '').split('|').map(c => `<td>${inline(c.trim())}</td>`).join('') + '</tr>'; continue; }
+    if ((m = l.match(/^#{1,4}\s+(.*)/))) { close(); h += `<h3>${inline(m[1])}</h3>`; continue; }
+    if ((m = l.match(/^\s*[-*•]\s+(.*)/))) { if (list !== 'ul') { close(); h += '<ul>'; list = 'ul'; } h += `<li>${inline(m[1])}</li>`; continue; }
+    if ((m = l.match(/^\s*[\d٠-٩]+[.)-]\s+(.*)/))) { if (list !== 'ol') { close(); h += '<ol>'; list = 'ol'; } h += `<li>${inline(m[1])}</li>`; continue; }
+    close(); if (l.trim()) h += `<p>${inline(l)}</p>`;
+  }
+  close(); return h;
+}
+function bubble(cls, text, img) {
+  const b = el('div', 'm ' + cls, log);
+  if (cls === 'a') b.innerHTML = md(text); else b.textContent = text;
+  if (img) { const i = el('img', 'shot', b); i.src = 'data:image/jpeg;base64,' + img; }
+  log.scrollTop = log.scrollHeight; return b;
+}
+function hello() {
+  const e = engine();
+  bubble('a', e === 'none'
+    ? 'هلا! عشان أشتغل فعّل واحد من الاثنين في ⚙ الإعدادات:\n- **Gemini** مجاني بمفتاح قوقل\n- أو **العقل بدون نت** داخل الجهاز'
+    : 'هلا! أنا أقرأ **درسك من الكتاب** أول وأشرح على طريقته.\nاختر من الأزرار فوق أو اسألني.');
+}
+
+// ---------- asking ----------
+let hist = [];   // [{role:'user'|'model', text, imgs:[b64], ctx:string}]
+let busy = false;
+function stop() { if (ctl) ctl.abort(); }
+function setBusy(v) { busy = v; send.textContent = v ? 'وقف' : 'أرسل'; send.classList.toggle('stop', v); }
+send.onclick = () => { if (busy) return stop(); const t = ta.value.trim(); if (!t) return; ta.value = ''; ask(t, { show: t }); };
+ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send.onclick(); } });
+ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(120, ta.scrollHeight) + 'px'; });
+
+const ar = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+// Collect the lesson: picture + text of each page (Gemini) or just text (offline)
+async function gather(eng, extra) {
+  const q = N(), cur = q.current(), pages = await lesson(cur, eng === 'local' ? 4 : 6);
+  const imgs = [], texts = [];
+  for (const i of pages) {
+    const t = await q.pageText(i);
+    if (t) texts.push(`--- صفحة ${ar(i + 1)} ---\n${t}`);
+    if (eng === 'gemini') imgs.push({ page: i, b64: await q.pageImage(i, i === cur ? 1300 : 950) });
+  }
+  let ctx = `اسم الملف: ${q.meta?.title || ''}\nالطالب الآن في صفحة ${ar(cur + 1)}. صفحات الدرس المرفقة: ${pages.map(i => ar(i + 1)).join('، ')}.\n`;
+  let body = texts.join('\n\n');
+  if (eng === 'local' && body.length > 7000) body = body.slice(0, 7000) + '…';
+  if (body) ctx += '\nنص صفحات الكتاب:\n' + body;
+  return { ctx, imgs, pages, noText: !body };
+}
+
+async function ask(prompt, o = {}) {
+  if (busy) return;
+  const eng = engine();
+  if (o.show) bubble('u', o.show, o.shot);
+  if (eng === 'none') { bubble('a', 'فعّل Gemini أو حمّل العقل من ⚙ أول.'); showSet(true); return; }
+  if (eng === 'local' && o.vision) { bubble('a e', 'هذا يحتاج يشوف الصورة/خطك، والعقل اللي بدون نت ما يشوف الصور. فعّل **Gemini** من ⚙.'); return; }
+  setBusy(true); ctl = new AbortController();
+  const a = bubble('a', '…');
+  try {
+    let turn = { role: 'user', text: prompt, imgs: [] };
+    if (!hist.length || o.fresh) {
+      hist = [];
+      a.innerHTML = md('📖 أقرأ الدرس من الكتاب…');
+      const g = await gather(eng);
+      if (eng === 'local' && g.noText) throw new Error('صفحات هذا الكتاب صور بدون نص، والعقل اللي بدون نت ما يقرأ الصور. استخدم Gemini.');
+      turn.ctx = g.ctx; turn.imgs = g.imgs.map(x => x.b64); turn.pages = g.pages;
+    }
+    if (o.shot) turn.imgs.push(o.shot);
+    if (o.extraText) turn.text += '\n\nنص الجزء المحدد من الكتاب:\n' + o.extraText;
+    hist.push(turn);
+    const paint = t => { a.innerHTML = md(t); log.scrollTop = log.scrollHeight; };
+    let reply;
+    if (eng === 'gemini') {
+      const contents = hist.map(h => ({ role: h.role, parts: [
+        ...(h.imgs || []).map(b => ({ inline_data: { mime_type: 'image/jpeg', data: b } })),
+        { text: (h.ctx ? h.ctx + '\n\n' : '') + h.text }] }));
+      reply = await gemini(contents, RULES + DRAW, paint, ctl.signal);
+    } else {
+      const msgs = [{ role: 'system', content: RULES_LOCAL }].concat(hist.map(h => ({ role: h.role === 'model' ? 'assistant' : 'user', content: (h.ctx ? h.ctx + '\n\n' : '') + h.text })));
+      reply = await local(msgs, paint, ctl.signal);
+    }
+    if (!reply.trim()) reply = 'ما طلع جواب. جرب تسأل بطريقة ثانية.';
+    paint(reply);
+    hist.push({ role: 'model', text: reply });
+    const pg = hist[0].pages; if (pg && pg.length) el('div', 'src', a, (eng === 'gemini' ? 'Gemini' : 'بدون نت') + ' · من صفحات الكتاب ' + pg.map(i => ar(i + 1)).join('، '));
+  } catch (e) {
+    if (e.name === 'AbortError' || ctl.signal.aborted) { a.innerHTML += '<p><i>— وقفت —</i></p>'; hist.pop(); }
+    else { a.classList.add('e'); a.textContent = !navigator.onLine && eng === 'gemini' ? 'ما فيه نت. حمّل العقل اللي بدون نت من ⚙.' : (e.message || String(e)); hist.pop(); }
+  } finally { setBusy(false); ctl = null; paintEng(); }
+}
+
+// ---------- quick buttons ----------
+const ACT = [
+  ['اشرح الدرس', 'pri', () => ask('اشرح لي هذا الدرس كامل من صفحات الكتاب المرفقة: الفكرة الرئيسية، المفاهيم والقوانين، ومثال محلول على طريقة الكتاب. اذكر أرقام الصفحات.', { show: 'اشرح الدرس', fresh: true })],
+  ['اشرح الصفحة', '', () => ask('اشرح لي الصفحة اللي أنا فيها الآن بالتفصيل، مستعينًا بباقي صفحات الدرس.', { show: 'اشرح الصفحة', fresh: true })],
+  ['حل سؤال', '', () => pick('حل', 'حل السؤال اللي في الصورة خطوة بخطوة على طريقة الدرس نفسه وقوانينه، ووضّح ليش كل خطوة. إذا السؤال مو من هذا الدرس قل لي.')],
+  ['صحّح حلي', '', () => pick('صحح', 'هذا حلي بخط يدي على السؤال. صححه: وش الصح ووش الغلط، ووين الغلط بالضبط، وصحّحه على طريقة الدرس. لا تعطيني الحل الكامل إذا كان حلي صح.', true)],
+  ['ارسم توضيح', '', () => ask('ارسم رسمة توضيحية (SVG) تشرح أهم فكرة في هذا الدرس، مع شرح قصير تحتها. خل الرسمة مطابقة لما في الكتاب.', { show: 'ارسم توضيح للدرس', fresh: true, vision: false })],
+  ['لخّص', '', () => ask('لخّص لي الدرس في نقاط قصيرة للمراجعة قبل الاختبار، مع أهم القوانين/التعريفات.', { show: 'لخّص الدرس', fresh: true })],
+  ['اختبرني', '', () => ask('اختبرني في هذا الدرس من الكتاب: اسألني ٥ أسئلة متنوعة (اختيار من متعدد، صح وخطأ، مسألة قصيرة) سؤال واحد كل مرة فقط. انتظر جوابي، صححه مع تعليل قصير من الدرس، ثم السؤال اللي بعده. في النهاية أعطني درجتي من ٥ ونصيحة. ابدأ بالسؤال الأول الآن.', { show: 'اختبرني', fresh: true })]
+];
+for (const [t, c, f] of ACT) { const b = el('button', c, chips, t); b.onclick = f; }
+
+async function pick(kind, prompt, vision) {
+  const narrow = innerWidth <= 900; if (narrow) P.classList.remove('on');
+  const r = await N().pickArea(); if (narrow) P.classList.add('on');
+  if (!r) return;
+  const eng = engine();
+  const shot = await N().pageImage(r.page, 1200, r.crop);
+  const txt = await N().pageText(r.page, r.crop);
+  if (eng === 'local' && !txt) { bubble('u', kind === 'حل' ? 'حل هذا السؤال' : 'صحح حلي', shot); bubble('a e', 'ما قدرت أقرأ نص السؤال (صورة). العقل اللي بدون نت ما يشوف الصور، فعّل **Gemini** من ⚙.'); return; }
+  ask(prompt, { show: kind === 'حل' ? 'حل هذا السؤال' : 'صحح حلي', shot: eng === 'gemini' ? shot : null, extraText: txt, fresh: !hist.length, vision });
+}
+
+hello(); paintEng();
+window.QAI = { toggle, ask, engine, lesson };

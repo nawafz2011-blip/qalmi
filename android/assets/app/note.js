@@ -188,7 +188,7 @@ function placeBar() {
   bar.style.maxWidth = 'calc(100vw - 20px)';
   bar.style.maxHeight = 'calc(100vh - 76px)';
   bar.querySelectorAll('hr').forEach(r => { r.style.width = h ? '1px' : '30px'; r.style.height = h ? '30px' : '1px'; r.style.margin = h ? '0 3px' : '3px 0'; });
-  const r = bar.getBoundingClientRect(), vw = innerWidth, vh = innerHeight;
+  const r = bar.getBoundingClientRect(), vh = innerHeight, ro = document.body.classList.contains('ai-on') && innerWidth > 900 ? 390 : 0, vw = innerWidth - ro;
   if (h) {
     const lo = strip.classList.contains('on') ? 262 : 10;
     bar.style.left = Math.max(lo, Math.min(vw - r.width - 10, lo + dock.pos * (vw - r.width - lo))) + 'px';
@@ -196,7 +196,7 @@ function placeBar() {
     bar.style.right = 'auto';
   } else {
     bar.style.top = Math.max(60, Math.min(vh - r.height - 10, 60 + dock.pos * (vh - 70 - r.height))) + 'px';
-    if (dock.side === 'left') { bar.style.left = (strip.classList.contains('on') ? 262 : 10) + 'px'; bar.style.right = 'auto'; } else bar.style.right = '10px';
+    if (dock.side === 'left') { bar.style.left = (strip.classList.contains('on') ? 262 : 10) + 'px'; bar.style.right = 'auto'; } else bar.style.right = (10 + ro) + 'px';
   }
 }
 (function () {
@@ -1125,4 +1125,83 @@ if (!meta) {
       .catch(() => { $('loading').textContent = 'ما قدرت أفتح الكتاب. ممكن الملف خربان.'; });
   }
 }
+
+// ---------- what the AI helper (ai.js) can see ----------
+async function pageImage(i, w, crop) {
+  // the page as a JPEG, with your writing on it. crop = [x0,y0,x1,y1] as fractions of the page
+  w = w || 1100;
+  const fullW = crop ? Math.min(3200, w / Math.max(0.05, crop[2] - crop[0])) : w, fullH = fullW * ratio;
+  const c = document.createElement('canvas');
+  const ox = crop ? crop[0] * fullW : 0, oy = crop ? crop[1] * fullH : 0;
+  c.width = Math.round(crop ? (crop[2] - crop[0]) * fullW : fullW); c.height = Math.round(crop ? (crop[3] - crop[1]) * fullH : fullH);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+  await renderPage({ i }, ctx, fullW, fullH, ox, oy).promise.catch(() => {});
+  ctx.save(); ctx.translate(-ox, -oy);
+  const k = fullW / U; for (const s of hlFirst(ink[i])) drawItem(ctx, s, k);
+  ctx.restore(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  return c.toDataURL('image/jpeg', 0.82).split(',')[1];
+}
+async function pageText(i, crop) {
+  // the printed words of a book page (and anything typed with the text tool)
+  let out = '';
+  if (pdf) {
+    try {
+      const pg = await pdf.getPage(i + 1), tc = await pg.getTextContent(), v = pg.getViewport({ scale: 1 });
+      for (const it of tc.items) {
+        if (crop) {
+          const x = it.transform[4] / v.width, y = 1 - it.transform[5] / v.height;
+          if (x < crop[0] - 0.02 || x > crop[2] + 0.02 || y < crop[1] - 0.02 || y > crop[3] + 0.03) continue;
+        }
+        out += it.str + (it.hasEOL ? '\n' : ' ');
+      }
+    } catch (e) {}
+  }
+  const typed = (ink[i] || []).filter(s => s.t === 'text').map(s => s.v).join('\n');
+  if (typed) out += '\n' + typed;
+  return fixArabic(out).replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
+}
+// Many school PDFs store Arabic as display shapes, letter by letter, sometimes backwards. Make it plain text again.
+function fixArabic(t) {
+  return t.normalize('NFKC').split('\n').map(l => {
+    const w = l.trim().split(/\s+/);
+    if (w.length > 3 && w.filter(x => x.length === 1 && /[\u0600-\u06ff]/.test(x)).length > w.length * 0.4)
+      l = l.replace(/(?<=[\u0600-\u06ff]) (?=[\u0600-\u06ff])/g, '');
+    const words = l.split(/\s+/), fw = words.filter(x => /^(ال|و|ب|ل)/.test(x)).length, bw = words.filter(x => /(لا|و|ب|ل)$/.test(x) && !/^ال/.test(x)).length;
+    if (bw > fw + 1 || (/لا$/.test(words[words.length - 1] || '') && words.filter(x => /لا$/.test(x)).length > words.filter(x => /^ال/.test(x)).length))
+      l = [...l].reverse().join('').replace(/[0-9٠-٩.,]+/g, d => [...d].reverse().join(''));
+    return l;
+  }).join('\n');
+}
+// let the person drag a box around a question on the page
+function pickArea() {
+  return new Promise(done => {
+    const ov = mk('div', '', document.body);
+    ov.style.cssText = 'position:fixed;inset:50px 0 0 0;z-index:9;cursor:crosshair;touch-action:none;background:rgba(15,20,40,.12)';
+    const tip = mk('div', 'toast show', document.body, 'اسحب مربع حول السؤال');
+    const box = mk('div', '', ov); box.style.cssText = 'position:fixed;border:2px solid var(--accent);background:rgba(47,79,216,.08);border-radius:6px;display:none';
+    let a = null;
+    const finish = r => { ov.remove(); tip.remove(); done(r); };
+    ov.addEventListener('pointerdown', e => { a = [e.clientX, e.clientY]; try { ov.setPointerCapture(e.pointerId); } catch (x) {} });
+    ov.addEventListener('pointermove', e => {
+      if (!a) return; box.style.display = 'block';
+      box.style.left = Math.min(a[0], e.clientX) + 'px'; box.style.top = Math.min(a[1], e.clientY) + 'px';
+      box.style.width = Math.abs(e.clientX - a[0]) + 'px'; box.style.height = Math.abs(e.clientY - a[1]) + 'px';
+    });
+    ov.addEventListener('pointerup', e => {
+      if (!a) return finish(null);
+      const x0 = Math.min(a[0], e.clientX), x1 = Math.max(a[0], e.clientX), y0 = Math.min(a[1], e.clientY), y1 = Math.max(a[1], e.clientY);
+      if (x1 - x0 < 12 || y1 - y0 < 12) return finish(null);
+      const p = pages.find(pp => { const r = pp.el.getBoundingClientRect(); return (y0 + y1) / 2 >= r.top && (y0 + y1) / 2 <= r.bottom; });
+      if (!p) return finish(null);
+      const r = p.el.getBoundingClientRect(), cl = v => Math.max(0, Math.min(1, v));
+      finish({ page: p.i, crop: [cl((x0 - r.left) / r.width), cl((y0 - r.top) / r.height), cl((x1 - r.left) / r.width), cl((y1 - r.top) / r.height)] });
+    });
+  });
+}
+window.QNote = {
+  get meta() { return meta; }, get pages() { return N; }, get isPdf() { return !!pdf; },
+  current: () => currentPage(), go: i => scrollToPage(i), pageImage, pageText, pickArea, say,
+  onLayout: () => { placeBar(); setTimeout(() => { const c = currentPage(); if (Z === 1) { layout(); scrollToPage(c); } placeBar(); }, 60); }
+};
 }

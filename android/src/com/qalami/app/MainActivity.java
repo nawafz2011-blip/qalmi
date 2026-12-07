@@ -246,6 +246,10 @@ public class MainActivity extends Activity {
     WebResourceResponse serve(String path) {
         Map<String, String> h = new HashMap<>();
         h.put("Cache-Control", "no-store");
+        // lets the built-in AI use several CPU cores (needs a "cross-origin isolated" page)
+        h.put("Cross-Origin-Opener-Policy", "same-origin");
+        h.put("Cross-Origin-Embedder-Policy", "require-corp");
+        h.put("Cross-Origin-Resource-Policy", "same-origin");
         try {
             if (path.startsWith("/app/") && !path.contains("..")) {
                 String a = "app/" + path.substring(5);
@@ -271,6 +275,7 @@ public class MainActivity extends Activity {
         if (p.endsWith(".svg")) return "image/svg+xml";
         if (p.endsWith(".png")) return "image/png";
         if (p.endsWith(".woff2")) return "font/woff2";
+        if (p.endsWith(".wasm")) return "application/wasm";
         if (p.endsWith(".jpg")) return "image/jpeg";
         return "application/octet-stream";
     }
@@ -629,6 +634,17 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String version() { return Updater.currentName(MainActivity.this); }
 
         @JavascriptInterface public void checkUpdate() { if (onApp) runOnUiThread(() -> updater.check(true)); }
+
+        @JavascriptInterface public String aiKey() { return onApp ? prefs.getString("gemini_key", "") : ""; }
+
+        @JavascriptInterface public void setAiKey(String k) {
+            if (onApp && k != null && k.length() < 200) prefs.edit().putString("gemini_key", k.trim()).apply();
+        }
+
+        @JavascriptInterface public void openExternal(String url) {
+            if (!onApp || url == null || !url.startsWith("https://")) return;
+            runOnUiThread(() -> { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception ignored) { } });
+        }
 
         @JavascriptInterface public void setProp(String id, String key, String val) {
             if (!onApp || val == null || val.length() > 40) return;
