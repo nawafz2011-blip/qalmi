@@ -99,7 +99,7 @@ public class MainActivity extends Activity {
         super.onCreate(saved);
         prefs = getSharedPreferences("qalami", MODE_PRIVATE);
         lib = new Library(this);
-        toolJs = readAsset("qalami.js");
+        toolJs = readAsset("app/kit.js") + "\n" + readAsset("qalami.js");
         updater = new Updater(this);
         if (saved == null) updater.check(false);
         getWindow().setStatusBarColor(0xFF1D3FBF);
@@ -583,6 +583,13 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public void openMac() {
             if (onApp) runOnUiThread(() -> startActivity(new Intent(MainActivity.this, RemoteActivity.class)));
+        }
+
+        /** Pen colours and widths, shared by websites and notebooks. Any page may read or write these. */
+        @JavascriptInterface public String toolPrefs() { return prefs.getString("tool_prefs", "null"); }
+
+        @JavascriptInterface public void setToolPrefs(String json) {
+            if (json != null && json.length() < 4000) prefs.edit().putString("tool_prefs", json).apply();
         }
 
         @JavascriptInterface public String version() { return Updater.currentName(MainActivity.this); }
