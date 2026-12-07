@@ -1220,8 +1220,11 @@ async function pageText(i, crop) {
       const pg = await pdf.getPage(i + 1), tc = await pg.getTextContent(), v = pg.getViewport({ scale: 1 });
       for (const it of tc.items) {
         if (crop) {
-          const x = it.transform[4] / v.width, y = 1 - it.transform[5] / v.height;
-          if (x < crop[0] - 0.02 || x > crop[2] + 0.02 || y < crop[1] - 0.02 || y > crop[3] + 0.03) continue;
+          // keep the words whose letters mostly sit inside the box
+          const hgt = Math.abs(it.height || it.transform[3] || 10) / v.height, base = 1 - it.transform[5] / v.height, top = base - hgt * 0.8;
+          const x0 = it.transform[4] / v.width, x1 = x0 + (it.width || 0) / v.width, xm = (x0 + x1) / 2;
+          const ov = Math.min(base + hgt * 0.2, crop[3]) - Math.max(top, crop[1]);
+          if (ov < hgt * 0.45 || xm < crop[0] - 0.01 || xm > crop[2] + 0.01) continue;
         }
         out += it.str + (it.hasEOL ? '\n' : ' ');
       }
@@ -1269,9 +1272,31 @@ function pickArea() {
     });
   });
 }
+// every highlighted spot in the document, as boxes (fractions of the page), joined line by line
+function highlights(max) {
+  const out = [];
+  for (let i = 0; i < N; i++) {
+    const boxes = [];
+    for (const st of ink[i] || []) {
+      if (st.t === 'text' || kindOf(st) !== 'hl' || !st.p || st.p.length < 2) continue;
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; const h = st.w / 2;
+      for (let j = 0; j < st.p.length; j += 2) { x0 = Math.min(x0, st.p[j] - h); x1 = Math.max(x1, st.p[j] + h); y0 = Math.min(y0, st.p[j + 1] - h); y1 = Math.max(y1, st.p[j + 1] + h); }
+      boxes.push([x0, y0, x1, y1]);
+    }
+    boxes.sort((a, b) => a[1] - b[1]);
+    const merged = [];
+    for (const b of boxes) {
+      const m = merged.find(m => b[1] < m[3] + 6 && b[3] > m[1] - 6);   // same line(s)
+      if (m) { m[0] = Math.min(m[0], b[0]); m[1] = Math.min(m[1], b[1]); m[2] = Math.max(m[2], b[2]); m[3] = Math.max(m[3], b[3]); } else merged.push(b.slice());
+    }
+    const H = U * ratio, cl = v => Math.max(0, Math.min(1, v));
+    for (const b of merged) out.push({ page: i, crop: [cl(b[0] / U - 0.01), cl(b[1] / H - 0.004), cl(b[2] / U + 0.01), cl(b[3] / H + 0.004)] });
+  }
+  return max ? out.slice(0, max) : out;
+}
 window.QNote = {
   get meta() { return meta; }, get pages() { return N; }, get strokes() { return (ink[currentPage()] || []).length; }, get isPdf() { return !!pdf; },
-  current: () => currentPage(), go: i => scrollToPage(i), pageImage, pageText, pickArea, say,
+  current: () => currentPage(), go: i => scrollToPage(i), pageImage, pageText, pickArea, say, highlights,
   onLayout: () => { placeBar(); setTimeout(() => { const c = currentPage(); if (Z === 1) { layout(); scrollToPage(c); } placeBar(); }, 60); }
 };
 }

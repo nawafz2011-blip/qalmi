@@ -316,8 +316,8 @@ async function ask(prompt, o = {}) {
     let turn = { role: 'user', text: prompt, imgs: [] };
     if (!hist.length || o.fresh) {
       hist = [];
-      a.innerHTML = md('📖 أقرأ الدرس من الكتاب…');
-      const g = await gather(eng);
+      a.innerHTML = md(o.custom ? '📖 أجمع اللي ظلّلته…' : '📖 أقرأ الدرس من الكتاب…');
+      const g = o.custom ? await o.custom(eng) : await gather(eng);
       if (eng === 'local' && g.noText) throw new Error('صفحات هذا الكتاب صور بدون نص، والعقل اللي بدون نت ما يقرأ الصور. استخدم Gemini.');
       turn.ctx = g.ctx; turn.imgs = g.imgs.map(x => x.b64); turn.pages = g.pages;
     }
@@ -360,11 +360,31 @@ const ACT = [
   ['حل سؤال', '', () => pick('حل', 'حل السؤال اللي في الصورة خطوة بخطوة على طريقة الدرس نفسه وقوانينه، ووضّح ليش كل خطوة. إذا السؤال مو من هذا الدرس قل لي.')],
   ['صحّح حلي', '', () => pick('صحح', 'هذا حلي بخط يدي على السؤال. صححه: وش الصح ووش الغلط، ووين الغلط بالضبط، وصحّحه على طريقة الدرس. لا تعطيني الحل الكامل إذا كان حلي صح.', true)],
   ['ارسم توضيح', '', () => ask('ارسم رسمة توضيحية (SVG) تشرح أهم فكرة في هذا الدرس، مع شرح قصير تحتها. خل الرسمة مطابقة لما في الكتاب.', { show: 'ارسم توضيح للدرس', fresh: true, vision: false })],
+  ['راجع تظليلي 🖍️', 'pri', () => reviewHl()],
   ['لخّص', '', () => ask('لخّص لي الدرس في نقاط قصيرة للمراجعة قبل الاختبار، مع أهم القوانين/التعريفات.', { show: 'لخّص الدرس', fresh: true })],
   ['اختبرني', '', () => ask('اختبرني في هذا الدرس من الكتاب: اسألني ٥ أسئلة متنوعة (اختيار من متعدد، صح وخطأ، مسألة قصيرة) سؤال واحد كل مرة فقط. انتظر جوابي، صححه مع تعليل قصير من الدرس، ثم السؤال اللي بعده. في النهاية أعطني درجتي من ٥ ونصيحة. ابدأ بالسؤال الأول الآن.', { show: 'اختبرني', fresh: true })]
 ];
 for (const [t, c, f] of ACT) { const b = el('button', c, chips, t); b.onclick = f; }
 
+// everything the student highlighted, gathered from the whole book
+async function highlighted(eng) {
+  const q = N(), hs = q.highlights(eng === 'gemini' ? 40 : 80), imgs = [], texts = [], pages = [];
+  let n = 0;
+  for (const h of hs) {
+    const t = await q.pageText(h.page, h.crop);
+    if (!pages.includes(h.page)) pages.push(h.page);
+    n++; texts.push(`[${ar(n)}] صفحة ${ar(h.page + 1)}: ${t || '(صورة)'}`);
+    if (eng === 'gemini' && imgs.length < 24) imgs.push({ b64: await q.pageImage(h.page, 700, h.crop) });
+  }
+  let body = texts.join('\n'); if (eng === 'local' && body.length > 7000) body = body.slice(0, 7000) + '…';
+  const ctx = `اسم الملف: ${q.meta?.title || ''}\nهذي الأجزاء اللي ظلّلها الطالب بالهايلايتر (${ar(n)} جزء). ${eng === 'gemini' ? 'الصور المرفقة بنفس الترتيب.' : ''}\n${body}`;
+  return { ctx, imgs, pages, noText: !texts.some(t => !t.endsWith('(صورة)')) };
+}
+async function reviewHl() {
+  const hs = N().highlights();
+  if (!hs.length) { bubble('u', 'راجع تظليلي'); bubble('a', 'ما لقيت شي مظلّل في هذا الملف. ظلّل الأشياء المهمة بالهايلايتر 🖍️ وبعدين اضغط هنا.'); return; }
+  ask('هذي الأجزاء اللي ظلّلتها لأنها مهمة. سو لي **ملخص مراجعة** منها بس: رتّبه حسب الصفحات، ووضّح كل جزء بجملة بسيطة على طريقة الكتاب، واذكر رقم الصفحة. لا تضيف شي مو في اللي ظلّلته. وفي النهاية قل: «إذا تبي أختبرك فيها اكتب: اختبرني».', { show: 'راجع تظليلي (' + ar(hs.length) + ')', fresh: true, custom: highlighted });
+}
 async function pick(kind, prompt, vision) {
   const narrow = innerWidth <= 900; if (narrow) P.classList.remove('on');
   const r = await N().pickArea(); if (narrow) P.classList.add('on');
