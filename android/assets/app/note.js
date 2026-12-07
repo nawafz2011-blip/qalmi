@@ -115,8 +115,28 @@ const tempB = ib(bar, 'قلم مؤقت', ICON.temp, () => { if (S.tool === 'temp
 const shapeB = ib(bar, 'أشكال', ICON.line, () => { if (S.tool === 'shape' && !S.eye) openShapeMenu(shapeB); else setTool('shape'); });
 const textB = ib(bar, 'نص بالكيبورد', ICON.text, () => { if (S.tool === 'text' && !S.eye) openColor(textB); else setTool('text'); });
 mk('hr', '', bar);
-const colorB = ib(bar, 'اللون والسمك', null, () => openColor(colorB));
-const colorDot = mk('span', 'cdot', colorB);
+// ready thicknesses (thin / medium / thick) and quick colours, like Huawei Notes
+const WIDTHS = { pen: [2, 4, 6], hl: [16, 28, 40], shape: [2, 4, 6], text: [18, 24, 32] };
+const widthKind = () => S.tool === 'hl' ? 'hl' : S.tool === 'text' ? 'text' : S.tool === 'shape' ? 'shape' : 'pen';
+const usesPen = () => !['eraser', 'lasso', 'temp'].includes(S.tool);
+const widthBtns = [0, 1, 2].map(i => {
+  const b = ib(bar, ['رفيع', 'وسط', 'عريض'][i], null, () => {
+    if (!usesPen()) { S.tool = 'slot'; }
+    active().w = WIDTHS[widthKind()][i]; savePens(); if (S.eye) setEye(false, true); ui();
+  }, 'wbtn');
+  mk('i', '', b).style.height = [2, 4, 7][i] + 'px';
+  return b;
+});
+const dotBtns = [0, 1, 2, 3].map(i => {
+  const b = ib(bar, 'لون', null, () => {
+    if (!usesPen()) { S.tool = 'slot'; }
+    active().c = b.dataset.c; savePens(); if (S.eye) setEye(false, true); ui();
+  }, 'qdot');
+  mk('span', '', b);
+  return b;
+});
+const colorB = ib(bar, 'ألوان أكثر', null, () => openColor(colorB));
+const colorDot = mk('span', 'cdot more', colorB);
 const toolBtns = { hl: hlB, eraser: erB, lasso: lassoB, temp: tempB, shape: shapeB, text: textB };
 
 function stroke(b, pen) {
@@ -133,6 +153,11 @@ function ui() {
   for (const k in toolBtns) toolBtns[k].classList.toggle('on', S.tool === k);
   shapeB.path.setAttribute('d', ICON[shapePen.s]);
   colorDot.style.background = S.tool === 'temp' ? '#ff3b30' : active().c;
+  const pen = active(), ws = WIDTHS[widthKind()], on = usesPen();
+  widthBtns.forEach((b, i) => { b.classList.toggle('on', on && pen.w === ws[i]); b.firstChild.style.background = on ? pen.c : 'currentColor'; if (S.tool === 'hl') b.firstChild.style.opacity = .7; else b.firstChild.style.opacity = 1; });
+  let rec = []; try { rec = K.loadPrefs().recent; } catch (e) {}
+  const cols = [...new Set(rec.concat(['#111111', '#dc2626', '#1d4ed8', '#facc15']))].slice(0, 4);
+  dotBtns.forEach((b, i) => { b.dataset.c = cols[i]; b.firstChild.style.background = cols[i]; b.classList.toggle('on', on && pen.c === cols[i]); });
 }
 function setEye(open, tell) {
   S.eye = open; document.body.classList.toggle('write', !open);
@@ -165,12 +190,13 @@ function placeBar() {
   bar.querySelectorAll('hr').forEach(r => { r.style.width = h ? '1px' : '30px'; r.style.height = h ? '30px' : '1px'; r.style.margin = h ? '0 3px' : '3px 0'; });
   const r = bar.getBoundingClientRect(), vw = innerWidth, vh = innerHeight;
   if (h) {
-    bar.style.left = Math.max(10, Math.min(vw - r.width - 10, dock.pos * (vw - r.width))) + 'px';
+    const lo = strip.classList.contains('on') ? 262 : 10;
+    bar.style.left = Math.max(lo, Math.min(vw - r.width - 10, lo + dock.pos * (vw - r.width - lo))) + 'px';
     if (dock.side === 'top') bar.style.top = '60px'; else { bar.style.top = 'auto'; bar.style.bottom = '10px'; }
     bar.style.right = 'auto';
   } else {
     bar.style.top = Math.max(60, Math.min(vh - r.height - 10, 60 + dock.pos * (vh - 70 - r.height))) + 'px';
-    if (dock.side === 'left') { bar.style.left = '10px'; bar.style.right = 'auto'; } else bar.style.right = '10px';
+    if (dock.side === 'left') { bar.style.left = (strip.classList.contains('on') ? 262 : 10) + 'px'; bar.style.right = 'auto'; } else bar.style.right = '10px';
   }
 }
 (function () {
@@ -929,6 +955,7 @@ function toggleStrip(force) {
   const on = force != null ? force : !strip.classList.contains('on');
   strip.classList.toggle('on', on); sc.classList.toggle('strip-on', on); pagesBtn.classList.toggle('on', on);
   if (on) buildStrip();
+  placeBar();
   setTimeout(() => { const c = currentPage(); if (Z === 1) { layout(); scrollToPage(c); } }, 230);
 }
 const MARK = 'M7 4h10v16l-5-4-5 4z';

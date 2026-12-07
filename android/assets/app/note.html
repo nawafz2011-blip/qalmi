@@ -56,7 +56,7 @@ body.write .page .ink{pointer-events:auto;touch-action:none}
  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-radius:18px;box-shadow:0 1px 2px rgba(16,24,64,.08),0 8px 28px rgba(16,24,64,.16);
  max-height:calc(100vh - 76px);overflow-y:auto;z-index:7;scrollbar-width:none}
 .bar::-webkit-scrollbar{display:none}
-.bar button{all:unset;box-sizing:border-box;flex:none;width:46px;height:42px;border-radius:12px;display:grid;place-items:center;cursor:pointer;color:var(--ink);position:relative}
+.bar button{all:unset;box-sizing:border-box;flex:none;width:46px;height:37px;border-radius:12px;display:grid;place-items:center;cursor:pointer;color:var(--ink);position:relative}
 .bar button.on{background:var(--chip);color:var(--accent)}
 .bar button.eye.w{background:var(--accent);color:#fff}
 .bar .grip{height:20px;cursor:grab;touch-action:none;color:var(--soft)}
@@ -88,6 +88,13 @@ body.write .page .ink{pointer-events:auto;touch-action:none}
 .dlg button{font:700 16px var(--font);height:48px;border:0;border-radius:12px;padding:0 18px;background:var(--accent);color:#fff}
 .dlg button.s{background:var(--chip);color:var(--ink)}
 html.dark .qk-pop{background:var(--surface);color:var(--ink)}
+.bar .wbtn{height:26px}
+.bar .wbtn i{display:block;width:22px;border-radius:9px;background:currentColor}
+.bar .wbtn.on{background:var(--chip)}
+.bar .qdot{height:31px}
+.bar .qdot span{width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
+.bar .qdot.on span{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--accent)}
+.cdot.more{background:conic-gradient(#ef4444,#f59e0b,#eab308,#22c55e,#06b6d4,#3b82f6,#8b5cf6,#ec4899,#ef4444)!important;width:22px;height:22px}
 </style></head><body>
 <div class="tabs" id="tabs"></div>
 <div class="strip" id="strip"><div class="thumbs" id="thumbs"></div><div class="ops" id="ops"></div></div>
