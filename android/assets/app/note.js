@@ -103,6 +103,9 @@ function renderTabs() {
 const bar = $('bar');
 const grip = ib(bar, 'اسحبني لأي مكان', ICON.grip, () => {}, 'grip');
 const eyeB = ib(bar, 'العين: تصفح أو كتابة', ICON.eyeO, () => setEye(!S.eye, true), 'eye');
+// undo / redo right in the pen bar, next to your hand
+ib(bar, 'تراجع', ICON.undo, () => undo());
+ib(bar, 'إعادة', ICON.redo, () => redo());
 mk('hr', '', bar);
 const slotBtns = slots.map((_, i) => {
   const b = ib(bar, 'قلم ' + ar(i + 1), null, () => { if (S.tool === 'slot' && S.slot === i && !S.eye) openPenMenu(b, i); else { S.slot = i; setTool('slot'); } }, 'pen-slot');
@@ -945,9 +948,17 @@ sc.addEventListener('touchmove', e => {
     e.preventDefault();
     const [a, b] = ts, r = sc.getBoundingClientRect();
     const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
-    const z = Math.max(1, Math.min(5, pinch.z0 * d / pinch.d0));
-    pinch.f = z / pinch.z0;
-    pinch.m = [(a.clientX + b.clientX) / 2 - r.left, (a.clientY + b.clientY) / 2 - r.top];
+    const m = [(a.clientX + b.clientX) / 2 - r.left, (a.clientY + b.clientY) / 2 - r.top];
+    // two fingers moving together = scroll the page (no zoom) until the fingers clearly spread or pinch
+    if (!pinch.zoom && Math.abs(d / pinch.d0 - 1) < 0.12) {
+      sc.scrollLeft -= m[0] - pinch.m[0]; sc.scrollTop -= m[1] - pinch.m[1];
+      pinch.m = m; pinch.m0 = m; pinch.f = 1; pinch.c = [sc.scrollLeft + m[0], sc.scrollTop + m[1]];
+      return;
+    }
+    if (!pinch.zoom) { pinch.zoom = true; pinch.d0 = d; pinch.m0 = m; pinch.c = [sc.scrollLeft + m[0], sc.scrollTop + m[1]]; pagesEl.style.transformOrigin = pinch.c[0] + 'px ' + pinch.c[1] + 'px'; }
+    const z2 = Math.max(1, Math.min(5, pinch.z0 * d / pinch.d0));
+    pinch.f = z2 / pinch.z0;
+    pinch.m = m;
     pagesEl.style.transform = 'translate(' + (pinch.m[0] - pinch.m0[0]) + 'px,' + (pinch.m[1] - pinch.m0[1]) + 'px) scale(' + pinch.f + ')';
     return;
   }
@@ -965,7 +976,8 @@ function endTouch(e) {
     const c = pinch.c, f = pinch.f, m = pinch.m;
     pinch = null;
     pagesEl.style.transform = '';
-    if (Math.abs(f - 1) > 0.01) {
+    if (Math.abs(f - 1) <= 0.01) { sc.scrollLeft = c[0] - m[0]; sc.scrollTop = c[1] - m[1]; scheduleHd(); }
+    else {
       const cur = currentPage();
       Z = Math.max(1, Math.min(5, Z * f));
       layout();
