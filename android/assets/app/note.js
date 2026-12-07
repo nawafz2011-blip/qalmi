@@ -21,7 +21,7 @@ const KINDS = {
 const DEF_SLOTS = [{ k: 'pen', c: '#111111', w: 3 }, { k: 'fountain', c: '#1d4ed8', w: 4 }, { k: 'pen', c: '#dc2626', w: 3 }];
 let slots = LS.get('slots', DEF_SLOTS);
 if (!Array.isArray(slots) || slots.length !== 3) slots = DEF_SLOTS;
-let hlPen = LS.get('hl', { c: '#facc15', w: 18 });
+let hlPen = LS.get('hl', { c: '#fcd34d', w: 28 });
 let shapePen = LS.get('shape', { c: '#111111', w: 3, s: 'line' });
 let textPen = LS.get('textpen', { c: '#111111', w: 24 });
 const S = { eye: true, tool: 'slot', slot: 0, penSeen: false, undo: [], redo: [], cur: null, curPage: -1, pid: null, er: null, sel: null, temp: [] };
@@ -34,6 +34,9 @@ function active() {
 }
 function savePens() { LS.set('slots', slots); LS.set('hl', hlPen); LS.set('shape', shapePen); LS.set('textpen', textPen); }
 
+// Highlighter: on screen the ink layer is multiplied onto the page, so text under a highlight stays black (like real marker).
+let HL_A = 0.85;
+let hlStraight = LS.get('hlstraight', true);
 let pdf = null, ratio = 1.4142, N = 1, baseW = 0, Z = 1, W = 0, H = 0, GAP = 18, PAD = 18, pages = [];
 
 // ---------- small helpers ----------
@@ -105,7 +108,7 @@ const slotBtns = slots.map((_, i) => {
   const b = ib(bar, 'قلم ' + ar(i + 1), null, () => { if (S.tool === 'slot' && S.slot === i && !S.eye) openPenMenu(b, i); else { S.slot = i; setTool('slot'); } }, 'pen-slot');
   return b;
 });
-const hlB = ib(bar, 'هايلايتر', ICON.hl, () => { if (S.tool === 'hl' && !S.eye) openColor(hlB); else setTool('hl'); });
+const hlB = ib(bar, 'هايلايتر', ICON.hl, () => { if (S.tool === 'hl' && !S.eye) openHlMenu(hlB); else setTool('hl'); });
 const erB = ib(bar, 'ممحاة', ICON.eraser, () => setTool('eraser'));
 const lassoB = ib(bar, 'تحديد ونقل الكتابة', ICON.lasso, () => setTool('lasso'));
 const tempB = ib(bar, 'قلم مؤقت', ICON.temp, () => { if (S.tool === 'temp' && !S.eye) openTempMenu(tempB); else setTool('temp'); });
@@ -221,6 +224,14 @@ function openPenMenu(anchor, i) {
   for (const k in KINDS) menuItem(KINDS[k].n, KINDS[k].icon, slots[i].k === k, () => { slots[i].k = k; savePens(); ui(); closeMenus(); say(KINDS[k].n); });
   mk('h5', '', menu, 'اللون والسمك');
   menuItem('غيّر اللون والسمك', ICON.look, false, () => openColor(anchor));
+  showMenu(anchor);
+}
+function openHlMenu(anchor) {
+  closeMenus(); menu.textContent = '';
+  mk('h5', '', menu, 'الهايلايتر');
+  menuItem('خط مستقيم تلقائي', ICON.line, hlStraight, () => { hlStraight = true; LS.set('hlstraight', true); closeMenus(); say('الهايلايتر يمشي مستقيم'); });
+  menuItem('حر بيدك', ICON.hl, !hlStraight, () => { hlStraight = false; LS.set('hlstraight', false); closeMenus(); say('الهايلايتر حر'); });
+  menuItem('اللون والسمك', ICON.look, false, () => openColor(anchor));
   showMenu(anchor);
 }
 function openTempMenu(anchor) {
@@ -406,7 +417,9 @@ function paintBg(p) {
   const t = p.task = renderPage(p, off.getContext('2d'), off.width, off.height, 0, 0);
   t.promise.then(() => { if (p.task === t && p.bg) { p.bg.getContext('2d').drawImage(off, 0, 0); p.task = null; } }).catch(() => {});
 }
-function redrawAll() { pages.forEach(p => { if (p.mounted) { paintBg(p); dropHd(p); drawInk(p.i); } }); scheduleHd(); }
+function MUL() { return !!pdf || meta.bg !== 'dark'; }
+function applyMul() { document.body.classList.toggle('mul', MUL()); HL_A = MUL() ? 0.85 : 0.38; }
+function redrawAll() { applyMul(); pages.forEach(p => { if (p.mounted) { paintBg(p); dropHd(p); drawInk(p.i); } }); scheduleHd(); }
 function unmount(p) {
   if (!p.mounted) return;
   p.mounted = false;
@@ -435,8 +448,8 @@ function renderHd() {
     const R = { x: Math.floor(Math.max(0, x1 - r.left - m)), y: Math.floor(Math.max(0, y1 - r.top - m)) };
     R.w = Math.ceil(Math.min(W, x2 - r.left + m)) - R.x; R.h = Math.ceil(Math.min(H, y2 - r.top + m)) - R.y;
     const o = p.hdR;
-    if (o && o.d === d && o.x <= x1 - r.left && o.y <= y1 - r.top && o.x + o.w >= x2 - r.left && o.y + o.h >= y2 - r.top) continue;
-    hdPage(p, R, d, gen);
+    if (o && o.x <= x1 - r.left && o.y <= y1 - r.top && o.x + o.w >= x2 - r.left && o.y + o.h >= y2 - r.top) continue;
+    hdPage(p, R, Math.min(d, Math.sqrt(9e6 / (R.w * R.h))), gen);
   }
 }
 function hdPage(p, R, d, gen) {
@@ -454,7 +467,12 @@ function hdPage(p, R, d, gen) {
     p.el.insertBefore(off, p.ink); p.el.insertBefore(ik, p.ink.nextSibling);
     p.hd = off; p.inkHd = ik; p.hdR = Object.assign({ d }, R);
     drawInk(p.i);
-  }).catch(() => {});
+  }).catch(err => {
+    if (p.hdTask === t) p.hdTask = null;
+    if (err && err.name === 'RenderingCancelledException') return;
+    if (String(err && err.message) === 'cancelled') return;
+    if (d > 1.05 && p.mounted && gen === hdGen) hdPage(p, R, d * 0.7, gen);   // tablet ran out of room: try a bit smaller
+  });
 }
 
 // ---------- drawing ----------
@@ -462,6 +480,7 @@ const kindOf = s => s.k || (s.hl ? 'hl' : s.sh ? 'shape' : 'pen');
 const isRtl = s => /[֐-ࣿ]/.test(s);
 function seg(ctx, x1, y1, x2, y2, w) { ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
 function drawItem(ctx, s, k, fade) {
+  ctx.globalCompositeOperation = 'source-over';
   const a0 = fade == null ? 1 : fade;
   if (s.t === 'text') {
     ctx.globalAlpha = a0; ctx.fillStyle = s.c; ctx.shadowBlur = 0;
@@ -471,9 +490,10 @@ function drawItem(ctx, s, k, fade) {
     return;
   }
   const kind = kindOf(s), pt = s.p, n = pt.length;
-  ctx.globalAlpha = a0 * (kind === 'hl' ? 0.38 : kind === 'pencil' ? 0.82 : kind === 'marker' ? 0.94 : 1);
+  ctx.globalAlpha = a0 * (kind === 'hl' ? HL_A : kind === 'pencil' ? 0.82 : kind === 'marker' ? 0.94 : 1);
+  ctx.globalCompositeOperation = kind === 'hl' && HL_A > 0.5 ? 'multiply' : 'source-over';
   ctx.strokeStyle = s.c; ctx.fillStyle = s.c; ctx.lineJoin = 'round';
-  ctx.lineCap = kind === 'hl' ? 'butt' : 'round';
+  ctx.lineCap = 'round';
   ctx.shadowBlur = kind === 'temp' ? 10 * k : 0; ctx.shadowColor = s.c;
   if (n <= 2) { ctx.beginPath(); ctx.arc(pt[0] * k, pt[1] * k, s.w * k / 2, 0, 7); ctx.fill(); ctx.shadowBlur = 0; return; }
   if (kind === 'fountain' || kind === 'brush' || s.pr) {
@@ -713,11 +733,51 @@ pagesEl.addEventListener('pointerdown', e => {
   const pen = active();
   const w = pen.w * perPx;
   if (S.tool === 'shape') { S.cur = { k: 'shape', c: pen.c, w: r1(w), p: [r1(x), r1(y), r1(x), r1(y)], a: [x, y] }; req(i); return; }
-  if (S.tool === 'hl') { S.cur = { k: 'hl', c: pen.c, w: r1(Math.max(w, 6 * perPx)), p: [r1(x), r1(y)] }; req(i); return; }
+  if (S.tool === 'hl') { S.cur = { k: 'hl', c: pen.c, w: r1(Math.max(w, 6 * perPx)), p: [r1(x), r1(y)] }; if (hlStraight) { S.cur.line = [x, y]; S.cur.p.push(r1(x), r1(y)); } holdArm(); req(i); return; }
   S.cur = { k: pen.k, c: pen.c, w: r1(w), p: [r1(x), r1(y)] };
   if (e.pointerType === 'pen' && e.pressure > 0 && pen.k !== 'marker') S.cur.pr = [Math.round(e.pressure * 100) / 100];
+  holdArm();
   req(i);
 });
+// Hold the pen still at the end of a stroke and it becomes a clean line (or circle / rectangle),
+// like Huawei Notes and iPad. Keep holding and move: the line follows the pen.
+let holdT = 0, holdAt = null;
+function holdArm(x, y) { clearTimeout(holdT); holdAt = x == null ? null : [x, y]; holdT = setTimeout(snapShape, 480); }
+function snapLine(x1, y1, x2, y2) {
+  const a = Math.atan2(y2 - y1, x2 - x1), L = Math.hypot(x2 - x1, y2 - y1), st = Math.PI / 4;
+  const near = Math.round(a / st) * st;
+  if (Math.abs(a - near) < 0.07) return [x1, y1, x1 + L * Math.cos(near), y1 + L * Math.sin(near)];
+  return [x1, y1, x2, y2];
+}
+function snapShape() {
+  const c = S.cur; if (!c || S.pid === null || c.line || c.snapped || !c.p || c.p.length < 8) return;
+  if (!['pen', 'fountain', 'pencil', 'marker', 'brush', 'hl'].includes(c.k)) return;
+  const p = c.p, n = p.length / 2;
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, len = 0;
+  for (let j = 0; j < p.length; j += 2) { x0 = Math.min(x0, p[j]); x1 = Math.max(x1, p[j]); y0 = Math.min(y0, p[j + 1]); y1 = Math.max(y1, p[j + 1]); if (j) len += Math.hypot(p[j] - p[j - 2], p[j + 1] - p[j - 1]); }
+  const diag = Math.hypot(x1 - x0, y1 - y0); if (diag < 8) return;
+  const sx = p[0], sy = p[1], ex = p[p.length - 2], ey = p[p.length - 1];
+  const closed = Math.hypot(ex - sx, ey - sy) < diag * 0.22 && len > diag * 1.8 && c.k !== 'hl';
+  c.snapped = true; delete c.pr;
+  if (c.k !== 'hl') c.k = 'shape';
+  if (!closed) { c.line = [sx, sy]; c.p = snapLine(sx, sy, ex, ey).map(r1); }
+  else {
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rx = Math.max(1, (x1 - x0) / 2), ry = Math.max(1, (y1 - y0) / 2);
+    let eErr = 0, rErr = 0;
+    for (let j = 0; j < p.length; j += 2) {
+      const u = (p[j] - cx) / rx, v = (p[j + 1] - cy) / ry;
+      eErr += Math.abs(Math.hypot(u, v) - 1);
+      rErr += Math.min(Math.abs(Math.abs(u) - 1), Math.abs(Math.abs(v) - 1));
+    }
+    let kind = eErr <= rErr ? 'ellipse' : 'rect';
+    let bx0 = x0, by0 = y0, bx1 = x1, by1 = y1;
+    if (Math.abs(rx - ry) / Math.max(rx, ry) < 0.18) { const r = (rx + ry) / 2; bx0 = cx - r; bx1 = cx + r; by0 = cy - r; by1 = cy + r; }
+    c.p = shapePoints(kind, bx0, by0, bx1, by1).map(r1);
+  }
+  if (navigator.vibrate) try { navigator.vibrate(12); } catch (e) {}
+  req(S.curPage);
+}
+
 function erase(i, x, y) {
   const list = ink[i] || [], keep = list.filter(s => !hit(s, x, y, S.er.r));
   if (keep.length !== list.length) { ink[i] = keep; S.er.hit = true; drawInk(i); }
@@ -731,8 +791,11 @@ pagesEl.addEventListener('pointermove', e => {
     if (S.er) { erase(S.curPage, x, y); continue; }
     if (!S.cur) continue;
     if (S.cur.a) { S.cur.p = shapePoints(shapePen.s, S.cur.a[0], S.cur.a[1], x, y).map(r1); continue; }
+    if (S.cur.line) { S.cur.p = snapLine(S.cur.line[0], S.cur.line[1], x, y).map(r1); continue; }
+    if (S.cur.snapped) continue;
     const p = S.cur.p, lx = p[p.length - 2], ly = p[p.length - 1];
     if (Math.abs(x - lx) + Math.abs(y - ly) > 0.8) { p.push(r1(x), r1(y)); if (S.cur.pr) S.cur.pr.push(Math.round((v.pressure || 0.5) * 100) / 100); }
+    if (!holdAt || Math.hypot(x - holdAt[0], y - holdAt[1]) > 3) holdArm(x, y);
   }
   if (S.cur) req(S.curPage);
 });
@@ -741,8 +804,10 @@ function end(e) {
   S.pid = null;
   const i = S.curPage;
   if (S.er) { if (S.er.hit) { S.undo.push({ p: i, before: S.er.before }); S.redo = []; save(); } S.er = null; return; }
+  clearTimeout(holdT);
   const s = S.cur; S.cur = null;
   if (!s) return;
+  delete s.line; delete s.snapped;
   if (s.k === 'lasso') {
     const poly = s.p;
     const picked = (ink[i] || []).filter(it => {
@@ -973,7 +1038,8 @@ async function exportPdf() {
         say('جاري التصدير ' + ar(i + 1) + ' / ' + ar(list.length));
         const pg = list[i], { width: pw, height: ph } = pg.getSize();
         const boxH = U * ratio, s = Math.min(U / pw, boxH / ph), ox = (U - pw * s) / 2, oy = (boxH - ph * s) / 2;
-        const img = await doc.embedPng(await canvasBytes(inkImage(i, 1600, Math.round(1600 * ratio), false), 'image/png'));
+        HL_A = 0.4; let png; try { png = await canvasBytes(inkImage(i, 1600, Math.round(1600 * ratio), false), 'image/png'); } finally { HL_A = MUL() ? 0.85 : 0.38; }
+        const img = await doc.embedPng(png);
         pg.drawImage(img, { x: -ox / s, y: ph + oy / s - boxH / s, width: U / s, height: boxH / s });
       }
     } else {
@@ -1000,6 +1066,7 @@ async function exportPdf() {
 
 // ---------- start ----------
 function build() {
+  applyMul();
   $('loading').remove();
   sizes();
   for (let i = 0; i < N; i++) makePage(i);
