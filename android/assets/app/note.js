@@ -108,7 +108,7 @@ const slotBtns = slots.map((_, i) => {
 const hlB = ib(bar, 'هايلايتر', ICON.hl, () => { if (S.tool === 'hl' && !S.eye) openColor(hlB); else setTool('hl'); });
 const erB = ib(bar, 'ممحاة', ICON.eraser, () => setTool('eraser'));
 const lassoB = ib(bar, 'تحديد ونقل الكتابة', ICON.lasso, () => setTool('lasso'));
-const tempB = ib(bar, 'قلم مؤقت: يختفي بعد شوي', ICON.temp, () => setTool('temp'));
+const tempB = ib(bar, 'قلم مؤقت', ICON.temp, () => { if (S.tool === 'temp' && !S.eye) openTempMenu(tempB); else setTool('temp'); });
 const shapeB = ib(bar, 'أشكال', ICON.line, () => { if (S.tool === 'shape' && !S.eye) openShapeMenu(shapeB); else setTool('shape'); });
 const textB = ib(bar, 'نص بالكيبورد', ICON.text, () => { if (S.tool === 'text' && !S.eye) openColor(textB); else setTool('text'); });
 mk('hr', '', bar);
@@ -223,6 +223,13 @@ function openPenMenu(anchor, i) {
   menuItem('غيّر اللون والسمك', ICON.look, false, () => openColor(anchor));
   showMenu(anchor);
 }
+function openTempMenu(anchor) {
+  closeMenus(); menu.textContent = '';
+  mk('h5', '', menu, 'الكتابة تختفي بعد');
+  [[2000, 'ثانيتين (ليزر)'], [5000, '٥ ثواني'], [10000, '١٠ ثواني']].forEach(([ms, n]) =>
+    menuItem(n, ICON.temp, tempHold === ms, () => { tempHold = ms; LS.set('temphold', ms); closeMenus(); say('تختفي بعد ' + n); }));
+  showMenu(anchor);
+}
 function openShapeMenu(anchor) {
   closeMenus(); menu.textContent = '';
   mk('h5', '', menu, 'الشكل');
@@ -317,19 +324,33 @@ function sizes() {
   pagesEl.style.padding = PAD + 'px';
   pagesEl.style.paddingBottom = (PAD + 80) + 'px';
 }
-function layout() {
+// Each page has a quick "base" picture of the whole page that is drawn once and never thrown away
+// while zooming (it just stretches), plus a sharp "hd" layer for only the part on screen, drawn at
+// full screen resolution after zooming or scrolling stops. So zooming never blanks the page and
+// text always ends up sharp.
+const DPR = () => window.devicePixelRatio || 1;
+function baseScale() { return Math.min(DPR(), Math.sqrt(3.2e6 / (baseW * baseW * ratio))); }
+function layout(resized) {
+  const oldW = baseW;
   sizes();
-  for (const p of pages) { p.el.style.width = W + 'px'; p.el.style.height = H + 'px'; p.el.style.marginBottom = GAP + 'px'; if (p.mounted) unmount(p); }
+  const remount = resized && baseW !== oldW;
+  for (const p of pages) {
+    p.el.style.width = W + 'px'; p.el.style.height = H + 'px'; p.el.style.marginBottom = GAP + 'px';
+    dropHd(p);
+    if (remount && p.mounted) { unmount(p); }
+  }
   observeAll();
+  pages.forEach(p => { if (p.mounted) drawInk(p.i); });
   placeSel();
   $('zoom').classList.toggle('on', Math.abs(Z - 1) > 0.01);
   $('zoom').textContent = ar(Math.round(Z * 100)) + '٪';
+  scheduleHd();
 }
 function makePage(i) {
   const el = mk('div', 'page', pagesEl);
   el.dataset.i = i;
   el.style.width = W + 'px'; el.style.height = H + 'px'; el.style.marginBottom = GAP + 'px';
-  const p = { i, el, mounted: false, bg: null, ink: null, task: null };
+  const p = { i, el, mounted: false, bg: null, ink: null, task: null, hd: null, inkHd: null, hdR: null, hdTask: null };
   pages[i] = p;
   if (io) io.observe(el);
   return p;
@@ -345,39 +366,95 @@ function observeAll() {
   if (io) io.disconnect();
   io = new IntersectionObserver(es => {
     for (const e of es) { const p = pages[+e.target.dataset.i]; if (!p) continue; if (e.isIntersecting) mount(p); else unmount(p); }
-  }, { root: sc, rootMargin: (Z > 1.6 ? 40 : 110) + '% 0px' });
+  }, { root: sc, rootMargin: Math.round(Math.max(600, sc.clientHeight * 1.2)) + 'px 0px' });
   pages.forEach(p => io.observe(p.el));
 }
-function canvasScale() { const dpr = window.devicePixelRatio || 1; return Math.min(dpr, Math.sqrt(7e6 / (W * H))); }
 function mount(p) {
   if (p.mounted) return;
   p.mounted = true;
-  const k = canvasScale(), cw = Math.round(W * k), ch = Math.round(H * k);
+  const k = baseScale(), cw = Math.round(baseW * k), ch = Math.round(baseW * ratio * k);
   p.bg = mk('canvas', 'bg'); p.bg.width = cw; p.bg.height = ch;
   p.ink = mk('canvas', 'ink'); p.ink.width = cw; p.ink.height = ch; p.ink.dataset.i = p.i;
   p.el.insertBefore(p.ink, p.el.firstChild); p.el.insertBefore(p.bg, p.ink);
+  const ctx = p.bg.getContext('2d');
+  if (pdf) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cw, ch); } else drawPaper(ctx, cw, ch);
   paintBg(p);
   drawInk(p.i);
+  scheduleHd();
+}
+// draw a PDF page (or paper) into ctx so that the whole page is fullW x fullH pixels, shifted by -ox,-oy
+function renderPage(p, ctx, fullW, fullH, ox, oy) {
+  if (!pdf) {
+    ctx.save(); ctx.translate(-ox, -oy); drawPaper(ctx, fullW, fullH); ctx.restore();
+    return { promise: Promise.resolve(), cancel() {} };
+  }
+  let task = null, dead = false;
+  const promise = pdf.getPage(p.i + 1).then(pg => {
+    if (dead) throw new Error('cancelled');
+    const v1 = pg.getViewport({ scale: 1 }), s = Math.min(fullW / v1.width, fullH / v1.height);
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    task = pg.render({ canvasContext: ctx, viewport: pg.getViewport({ scale: s, offsetX: (fullW - v1.width * s) / 2 - ox, offsetY: (fullH - v1.height * s) / 2 - oy }) });
+    return task.promise;
+  });
+  return { promise, cancel() { dead = true; if (task) try { task.cancel(); } catch (e) {} } };
 }
 function paintBg(p) {
-  const ctx = p.bg.getContext('2d'), cw = p.bg.width, ch = p.bg.height;
-  if (pdf) {
-    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cw, ch);
-    pdf.getPage(p.i + 1).then(pg => {
-      if (!p.mounted || !p.bg) return;
-      const vp1 = pg.getViewport({ scale: 1 }), s = Math.min(cw / vp1.width, ch / vp1.height);
-      const vp = pg.getViewport({ scale: s, offsetX: (cw - vp1.width * s) / 2, offsetY: (ch - vp1.height * s) / 2 });
-      p.task = pg.render({ canvasContext: ctx, viewport: vp }); p.task.promise.catch(() => {});
-    }).catch(() => {});
-  } else drawPaper(ctx, cw, ch);
+  if (!pdf) { drawPaper(p.bg.getContext('2d'), p.bg.width, p.bg.height); return; }
+  // render off-screen, then copy in, so the old picture stays visible until the new one is ready
+  const off = document.createElement('canvas'); off.width = p.bg.width; off.height = p.bg.height;
+  if (p.task) p.task.cancel();
+  const t = p.task = renderPage(p, off.getContext('2d'), off.width, off.height, 0, 0);
+  t.promise.then(() => { if (p.task === t && p.bg) { p.bg.getContext('2d').drawImage(off, 0, 0); p.task = null; } }).catch(() => {});
 }
-function redrawAll() { pages.forEach(p => { if (p.mounted) { paintBg(p); drawInk(p.i); } }); }
+function redrawAll() { pages.forEach(p => { if (p.mounted) { paintBg(p); dropHd(p); drawInk(p.i); } }); scheduleHd(); }
 function unmount(p) {
   if (!p.mounted) return;
   p.mounted = false;
-  if (p.task) { try { p.task.cancel(); } catch (e) {} p.task = null; }
+  if (p.task) { p.task.cancel(); p.task = null; }
+  dropHd(p);
   for (const c of [p.bg, p.ink]) if (c) { c.width = c.height = 0; c.remove(); }
   p.bg = p.ink = null;
+}
+let hdT = 0, hdGen = 0;
+function scheduleHd() { clearTimeout(hdT); hdT = setTimeout(renderHd, 120); }
+function dropHd(p) {
+  if (p.hdTask) { p.hdTask.cancel(); p.hdTask = null; }
+  if (p.hd) { p.hd.width = 0; p.hd.remove(); p.hd = null; }
+  if (p.inkHd) { p.inkHd.width = 0; p.inkHd.remove(); p.inkHd = null; }
+  p.hdR = null;
+}
+function renderHd() {
+  if (pinch || S.pid !== null) { scheduleHd(); return; }
+  const gen = ++hdGen, d = DPR(), box = sc.getBoundingClientRect();
+  for (const p of pages) {
+    if (!p.mounted) continue;
+    const r = p.el.getBoundingClientRect();
+    const x1 = Math.max(r.left, box.left), y1 = Math.max(r.top, box.top), x2 = Math.min(r.right, box.right), y2 = Math.min(r.bottom, box.bottom);
+    if (x2 <= x1 || y2 <= y1 || W * d <= p.bg.width * 1.04) { dropHd(p); continue; }
+    const m = 120;
+    const R = { x: Math.floor(Math.max(0, x1 - r.left - m)), y: Math.floor(Math.max(0, y1 - r.top - m)) };
+    R.w = Math.ceil(Math.min(W, x2 - r.left + m)) - R.x; R.h = Math.ceil(Math.min(H, y2 - r.top + m)) - R.y;
+    const o = p.hdR;
+    if (o && o.d === d && o.x <= x1 - r.left && o.y <= y1 - r.top && o.x + o.w >= x2 - r.left && o.y + o.h >= y2 - r.top) continue;
+    hdPage(p, R, d, gen);
+  }
+}
+function hdPage(p, R, d, gen) {
+  const off = document.createElement('canvas'); off.width = Math.round(R.w * d); off.height = Math.round(R.h * d);
+  if (p.hdTask) p.hdTask.cancel();
+  const t = p.hdTask = renderPage(p, off.getContext('2d'), W * d, H * d, R.x * d, R.y * d);
+  t.promise.then(() => {
+    if (gen !== hdGen && p.hdTask !== t) return;
+    if (!p.mounted || p.hdTask !== t) return;
+    p.hdTask = null;
+    dropHd(p);
+    const pos = 'position:absolute;left:' + R.x + 'px;top:' + R.y + 'px;width:' + R.w + 'px;height:' + R.h + 'px;pointer-events:none';
+    off.className = 'bg hd'; off.style.cssText = pos;
+    const ik = document.createElement('canvas'); ik.width = off.width; ik.height = off.height; ik.className = 'inkhd'; ik.style.cssText = pos;
+    p.el.insertBefore(off, p.ink); p.el.insertBefore(ik, p.ink.nextSibling);
+    p.hd = off; p.inkHd = ik; p.hdR = Object.assign({ d }, R);
+    drawInk(p.i);
+  }).catch(() => {});
 }
 
 // ---------- drawing ----------
@@ -421,26 +498,52 @@ function drawItem(ctx, s, k, fade) {
   }
   ctx.shadowBlur = 0;
 }
-function drawInk(i) {
-  const p = pages[i]; if (!p || !p.mounted) return;
-  const c = p.ink, ctx = c.getContext('2d'), k = c.width / U, now = performance.now();
-  ctx.globalAlpha = 1; ctx.clearRect(0, 0, c.width, c.height);
+function paintInk(i, ctx, k) {
+  const now = performance.now();
   for (const s of ink[i] || []) drawItem(ctx, s, k);
-  for (const t of S.temp) if (t.page === i) drawItem(ctx, t.s, k, t.end ? Math.max(0, 1 - (now - t.end - 900) / 600) : 1);
+  const fade = tempAlpha(now);
+  for (const t of S.temp) if (t.page === i) drawItem(ctx, t.s, k, fade);
   if (S.cur && S.curPage === i && S.cur.k !== 'lasso') drawItem(ctx, S.cur, k);
   if (S.cur && S.curPage === i && S.cur.k === 'lasso') {
     const pt = S.cur.p; ctx.globalAlpha = 1; ctx.setLineDash([6, 6]); ctx.strokeStyle = '#2f4fd8'; ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.moveTo(pt[0] * k, pt[1] * k); for (let j = 2; j < pt.length; j += 2) ctx.lineTo(pt[j] * k, pt[j + 1] * k); ctx.stroke(); ctx.setLineDash([]);
   }
+  ctx.globalAlpha = 1;
+}
+function drawInk(i) {
+  const p = pages[i]; if (!p || !p.mounted) return;
+  const c = p.ink, ctx = c.getContext('2d');
+  ctx.globalAlpha = 1; ctx.clearRect(0, 0, c.width, c.height);
+  paintInk(i, ctx, c.width / U);
+  const R = p.hdR;
+  if (R && p.inkHd) {
+    const k0 = c.width / W;   // the sharp layer covers this part, so leave it empty here
+    ctx.clearRect(R.x * k0 + 1, R.y * k0 + 1, R.w * k0 - 2, R.h * k0 - 2);
+    const h = p.inkHd, hx = h.getContext('2d');
+    hx.setTransform(1, 0, 0, 1, 0, 0); hx.globalAlpha = 1; hx.clearRect(0, 0, h.width, h.height);
+    hx.setTransform(1, 0, 0, 1, -R.x * R.d, -R.y * R.d);
+    paintInk(i, hx, W * R.d / U);
+    hx.setTransform(1, 0, 0, 1, 0, 0);
+  }
 }
 let rq = 0, rqPages = new Set();
 function req(i) { rqPages.add(i); if (!rq) rq = requestAnimationFrame(() => { rq = 0; const ps = [...rqPages]; rqPages.clear(); ps.forEach(drawInk); }); }
+let tempHold = LS.get('temphold', 10000), tempLast = 0, fading = false;
+function tempAlpha(now) {
+  if (S.cur && S.cur.k === 'temp') return 1;
+  const t = now - tempLast - tempHold;
+  return t <= 0 ? 1 : Math.max(0, 1 - t / 600);
+}
 function fadeLoop() {
-  if (!S.temp.length) return;
-  const now = performance.now(), pagesHit = new Set(S.temp.map(t => t.page));
-  S.temp = S.temp.filter(t => !t.end || now - t.end < 1500);
-  pagesHit.forEach(drawInk);
-  if (S.temp.length) requestAnimationFrame(fadeLoop);
+  if (!S.temp.length) { fading = false; return; }
+  fading = true;
+  const now = performance.now();
+  if (now - tempLast > tempHold) {
+    const hit = new Set(S.temp.map(t => t.page));
+    if (tempAlpha(now) <= 0) S.temp = [];
+    hit.forEach(drawInk);
+  }
+  if (S.temp.length) requestAnimationFrame(fadeLoop); else fading = false;
 }
 
 // ---------- undo / redo ----------
@@ -650,7 +753,7 @@ function end(e) {
     });
     drawInk(i); makeSel(i, picked); return;
   }
-  if (s.k === 'temp') { const t = { page: i, s, end: performance.now() }; S.temp.push(t); requestAnimationFrame(fadeLoop); return; }
+  if (s.k === 'temp') { S.temp.push({ page: i, s }); tempLast = performance.now(); if (!fading) requestAnimationFrame(fadeLoop); return; }
   delete s.a;
   record(i);
   (ink[i] = ink[i] || []).push(s); drawInk(i); save();
@@ -744,12 +847,12 @@ function onScroll() {
   if (c !== lastShown) { lastShown = c; $('pg').textContent = ar(c + 1) + ' / ' + ar(N); markThumb(c); }
   clearTimeout(ps); ps = setTimeout(() => { try { Q.setPage(id, c); } catch (e) {} }, 800);
 }
-sc.addEventListener('scroll', onScroll, { passive: true });
+sc.addEventListener('scroll', () => { onScroll(); scheduleHd(); }, { passive: true });
 $('pg').onclick = () => { $('jumpN').value = currentPage() + 1; $('jump').classList.add('on'); };
 $('jumpX').onclick = () => $('jump').classList.remove('on');
 $('jumpGo').onclick = () => { const n = parseInt($('jumpN').value, 10); $('jump').classList.remove('on'); if (n >= 1 && n <= N) scrollToPage(n - 1); };
 let rt = 0;
-window.addEventListener('resize', () => { if (ta) return; clearTimeout(rt); rt = setTimeout(() => { const c = currentPage(); layout(); scrollToPage(c); placeBar(); }, 200); });
+window.addEventListener('resize', () => { if (ta) return; clearTimeout(rt); rt = setTimeout(() => { const c = currentPage(); layout(true); scrollToPage(c); placeBar(); }, 200); });
 
 // ---------- pages panel at the side: thumbnails, saved pages, page tools ----------
 const strip = $('strip'), thumbsEl = $('thumbs'), opsEl = $('ops');
