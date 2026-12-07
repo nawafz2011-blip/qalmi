@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>قلمي</title>
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;font:17px/1.6 system-ui,sans-serif;background:#f3f6fc;color:#14182b}
+button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.top{background:#1d3fbf;color:#fff;padding:28px 24px 64px}
+.top h1{margin:0;font-size:40px;line-height:1.1}
+.top p{margin:6px 0 0;color:#dfe6ff}
+.wrap{max-width:1100px;margin:-40px auto 0;padding:0 16px 40px}
+form{display:flex;gap:8px;background:#fff;padding:10px;border-radius:14px;box-shadow:0 10px 30px rgba(10,20,60,.18)}
+input,select{font:17px system-ui;border:1px solid #cfdcf3;border-radius:10px;padding:0 14px;height:50px;background:#fff;color:#14182b}
+form input{flex:1;direction:ltr;text-align:right}
+.btn{border:0;border-radius:10px;background:#1d3fbf;color:#fff;padding:0 20px;height:50px;font-weight:700}
+.btn.soft{background:#e3e9ff;color:#1d3fbf}
+h2{font-size:22px;margin:30px 0 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+h2 span{flex:1}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px}
+.card{background:none;border:0;padding:0;text-align:right;color:inherit;display:flex;flex-direction:column;gap:6px}
+.cover{aspect-ratio:3/4;border-radius:6px 12px 12px 6px;box-shadow:0 6px 16px rgba(10,20,60,.18);position:relative;overflow:hidden;display:flex;align-items:flex-end;padding:12px;color:#fff;font-weight:700;font-size:15px;line-height:1.35}
+.cover.nb{background:#1d3fbf;border-inline-end:8px solid #142d8c}
+.cover.nb.c1{background:#16794a;border-color:#0f5a36}.cover.nb.c2{background:#b4233a;border-color:#861a2b}.cover.nb.c3{background:#c2780a;border-color:#8f5807}.cover.nb.c4{background:#5b3fbf;border-color:#422d8c}
+.cover.nb::before{content:"";position:absolute;top:18px;right:14px;left:14px;height:40px;background:rgba(255,255,255,.9);border-radius:4px}
+.cover.pdf{background:#fff;color:#14182b;border:1px solid #dfe6f5}
+.cover.pdf::before{content:"PDF";position:absolute;top:12px;left:12px;background:#dc2626;color:#fff;font-size:12px;padding:2px 8px;border-radius:4px}
+.cover.pdf::after{content:"";position:absolute;inset:44px 14px 60px;background:repeating-linear-gradient(#e7ecf6 0 3px,transparent 3px 12px)}
+.cover b{position:relative;z-index:1;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.meta{font-size:14px;color:#4a5270;display:flex;justify-content:space-between;align-items:center;gap:4px}
+.more{background:none;border:0;color:#4a5270;width:40px;height:36px;border-radius:8px;font-size:20px;line-height:1}
+.empty{grid-column:1/-1;color:#4a5270;background:#fff;border:1px dashed #cfdcf3;border-radius:12px;padding:20px}
+.mac{display:block;width:100%;margin-top:28px;padding:16px 18px;text-align:right;background:#fff;color:#1d3fbf;border:2px solid #1d3fbf;border-radius:12px;font-size:19px;font-weight:700}
+.mac small{display:block;font-weight:400;font-size:15px;color:#4a5270}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #dfe6f5;border-radius:12px;margin-bottom:8px}
+li a{flex:1;padding:12px 16px;color:#14182b;text-decoration:none}
+li small{display:block;color:#6b7390;direction:ltr;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+li button{background:none;border:0;color:#b4233a;height:44px;padding:0 14px;font-weight:600}
+.tip{color:#4a5270;font-size:15px}
+.ver{margin-top:24px;color:#6b7390;font-size:15px}.link{background:none;border:0;color:#1d3fbf;height:44px;padding:0 6px;text-decoration:underline}
+.sheet{position:fixed;inset:0;background:rgba(10,15,35,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:5}
+.sheet.on{display:flex}
+.box{background:#fff;border-radius:18px;padding:22px;width:min(420px,100%);display:flex;flex-direction:column;gap:12px}
+.box h3{margin:0;font-size:22px;color:#1d3fbf}
+.papers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.papers button{border:2px solid #dfe6f5;background:#fff;border-radius:10px;padding:8px 4px;font-size:14px;color:#14182b}
+.papers button.sel{border-color:#1d3fbf;color:#1d3fbf;font-weight:700}
+.papers i{display:block;height:54px;margin-bottom:4px;border-radius:4px;border:1px solid #e3e6ee;background:#fff}
+.p-lined i{background:repeating-linear-gradient(transparent 0 9px,#9fb7e6 9px 10px)}
+.p-grid i{background:linear-gradient(#cfdcf3 1px,transparent 1px) 0 0/10px 10px,linear-gradient(90deg,#cfdcf3 1px,transparent 1px) 0 0/10px 10px}
+.p-dots i{background:radial-gradient(#9fb7e6 1.2px,transparent 1.3px) 0 0/10px 10px}
+.row{display:flex;gap:8px;justify-content:flex-start}
+.danger{background:#e11d48!important;color:#fff!important}
+</style></head><body>
+<div class="top"><h1>قلمي</h1><p>دفاترك وكتبك، وتكتب عليها بالقلم.</p></div>
+<div class="wrap">
+<form id="f"><input id="q" type="text" inputmode="url" autocomplete="off" placeholder="افتح موقع: رابط أو كلمة بحث"><button class="btn">افتح</button></form>
+
+<h2><span>ملاحظاتي</span><button class="btn" id="newNb" type="button">دفتر جديد</button><button class="btn soft" id="imp" type="button">إضافة PDF</button></h2>
+<div class="grid" id="lib"></div>
+
+<button id="mac" type="button" class="mac">شاشة الماك<small>تحكّم بالماك باللمس واكتب فوق شاشته</small></button>
+
+<h2><span>مواقعي المحفوظة</span></h2>
+<ul id="sites"></ul>
+<p class="tip">الكتب اللي تنزّلها من أي موقع، مثل مدرستي، تنحفظ هنا في ملاحظاتي على طول. داخل الدفتر: العين مفتوحة تتصفح الصفحات، والعين مقفلة تكتب.</p>
+<p class="ver"><span id="ver"></span> · <button id="upd" type="button" class="link">تحقق من التحديث</button></p>
+</div>
+
+<div class="sheet" id="nbSheet"><div class="box">
+ <h3>دفتر جديد</h3>
+ <input id="nbTitle" placeholder="اسم الدفتر، مثل: رياضيات" maxlength="60">
+ <div class="papers" id="papers">
+  <button type="button" class="p-lined sel" data-p="lined"><i></i>مسطّر</button>
+  <button type="button" class="p-grid" data-p="grid"><i></i>مربعات</button>
+  <button type="button" class="p-dots" data-p="dots"><i></i>نقاط</button>
+  <button type="button" class="p-blank" data-p="blank"><i></i>سادة</button>
+ </div>
+ <div class="row"><button class="btn" id="nbMake" type="button">سوّ الدفتر</button><button class="btn soft" id="nbCancel" type="button">إلغاء</button></div>
+</div></div>
+
+<div class="sheet" id="itemSheet"><div class="box">
+ <h3 id="itTitle"></h3>
+ <input id="itName" maxlength="80" aria-label="الاسم">
+ <div class="row"><button class="btn" id="itSave" type="button">احفظ الاسم</button><button class="btn soft" id="itDel" type="button">حذف</button><button class="btn soft" id="itClose" type="button">إغلاق</button></div>
+</div></div>
+
+<script>
+{
+const Q=window.QalamiApp, $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ar=n=>String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
+let items=[];
+function renderLib(){
+ try{items=JSON.parse(Q.list())}catch(e){items=[]}
+ items.sort((a,b)=>(b.opened||0)-(a.opened||0));
+ if(!items.length){$('lib').innerHTML='<p class="empty">ما فيه شي للحين. سوّ دفتر جديد، أو نزّل كتاب من مدرستي وبيطلع هنا.</p>';return}
+ $('lib').innerHTML=items.map((it,i)=>{
+  const nb=it.type==='notebook', h=[...String(it.id)].reduce((a,c)=>a+c.charCodeAt(0),0)%5;
+  const sub=nb?ar(it.pages||1)+' صفحة':'كتاب PDF';
+  return '<div class="card"><button class="card" data-o="'+i+'" style="width:100%"><div class="cover '+(nb?'nb c'+h:'pdf')+'"><b>'+esc(it.title)+'</b></div></button>'+
+   '<div class="meta"><span>'+sub+'</span><button class="more" data-m="'+i+'" aria-label="خيارات">⋯</button></div></div>'}).join('');
+}
+$('lib').addEventListener('click',e=>{
+ const o=e.target.closest('[data-o]'),m=e.target.closest('[data-m]');
+ if(o)Q.openDoc(items[o.dataset.o].id);
+ if(m)openItem(items[m.dataset.m]);
+});
+let cur=null,delArm=0;
+function openItem(it){cur=it;$('itTitle').textContent=it.title;$('itName').value=it.title;delArm=0;$('itDel').classList.remove('danger');$('itDel').textContent='حذف';$('itemSheet').classList.add('on')}
+$('itClose').onclick=()=>$('itemSheet').classList.remove('on');
+$('itSave').onclick=()=>{Q.rename(cur.id,$('itName').value);$('itemSheet').classList.remove('on');renderLib()};
+$('itDel').onclick=()=>{
+ if(Date.now()-delArm<3000){Q.remove(cur.id);$('itemSheet').classList.remove('on');renderLib();return}
+ delArm=Date.now();$('itDel').classList.add('danger');$('itDel').textContent='متأكد؟ اضغط مرة ثانية'};
+let paper='lined';
+$('papers').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;paper=b.dataset.p;for(const x of $('papers').children)x.classList.toggle('sel',x===b)});
+$('newNb').onclick=()=>{$('nbTitle').value='';$('nbSheet').classList.add('on');setTimeout(()=>$('nbTitle').focus(),50)};
+$('nbCancel').onclick=()=>$('nbSheet').classList.remove('on');
+$('nbMake').onclick=()=>{const id=Q.createNotebook($('nbTitle').value,paper);$('nbSheet').classList.remove('on');if(id)Q.openDoc(id)};
+$('imp').onclick=()=>Q.importPdf();
+$('mac').onclick=()=>Q.openMac();
+let sites=[];
+function renderSites(){
+ try{sites=JSON.parse(Q.bookmarks())}catch(e){sites=[]}
+ $('sites').innerHTML=sites.length?sites.map((b,i)=>'<li><a href="#" data-i="'+i+'">'+esc(b.title||b.url)+'<small>'+esc(b.url)+'</small></a><button data-d="'+i+'">حذف</button></li>').join(''):'<li><a>افتح موقع واضغط النجمة فوق عشان تحفظه هنا.</a></li>';
+}
+$('sites').addEventListener('click',e=>{const a=e.target.closest('[data-i]'),d=e.target.closest('[data-d]');
+ if(a){e.preventDefault();Q.open(sites[a.dataset.i].url)}if(d){Q.removeBookmark(sites[d.dataset.d].url);renderSites()}});
+$('f').addEventListener('submit',e=>{e.preventDefault();const v=$('q').value.trim();if(v)Q.open(v)});
+try{$('ver').textContent='النسخة '+Q.version()}catch(e){}
+$('upd').onclick=()=>Q.checkUpdate();
+renderLib();renderSites();
+window.addEventListener('pageshow',()=>{renderLib();renderSites()});
+}
+</script>
+</body></html>

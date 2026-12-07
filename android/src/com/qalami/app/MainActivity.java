@@ -1,13 +1,17 @@
 package com.qalami.app;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.provider.OpenableColumns;
 import android.text.InputType;
+import android.util.Base64;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -16,8 +20,11 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.URLUtil;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -30,23 +37,41 @@ import android.widget.Toast;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.net.URLEncoder;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 
 public class MainActivity extends Activity {
-    static final String HOME = "file:///android_asset/home.html";
-    static final int PICK = 7;
+    static final String APP = "https://qalami.app/";
+    static final String HOME = APP + "app/home.html";
+    static final String NOTE = APP + "app/note.html";
+    static final int PICK = 7, IMPORT = 8;
 
     WebView web;
+    LinearLayout bar;
     EditText address;
     TextView star;
     ProgressBar progress;
     SharedPreferences prefs;
+    Library lib;
     String toolJs = "";
-    volatile boolean onHome = false;
+    volatile boolean onApp = false;
     ValueCallback<Uri[]> fileCb;
     Updater updater;
+    String blobToken;
+    FileOutputStream blobOut;
+    File blobFile;
+    String blobTitle;
 
     int dp(float v) {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics());
@@ -65,10 +90,15 @@ public class MainActivity extends Activity {
         return b;
     }
 
+    static boolean isApp(String url) {
+        return url != null && url.startsWith(APP);
+    }
+
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         prefs = getSharedPreferences("qalami", MODE_PRIVATE);
+        lib = new Library(this);
         toolJs = readAsset("qalami.js");
         updater = new Updater(this);
         if (saved == null) updater.check(false);
@@ -77,7 +107,7 @@ public class MainActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
 
-        LinearLayout bar = new LinearLayout(this);
+        bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setBackgroundColor(0xFF1D3FBF);
@@ -139,27 +169,31 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageStarted(WebView v, String url, android.graphics.Bitmap icon) {
-                onHome = HOME.equals(url);
+                onApp = isApp(url);
                 showUrl(url);
             }
 
             @Override
             public void onPageFinished(WebView v, String url) {
                 showUrl(url);
-                if (!HOME.equals(url) && url.startsWith("http")) {
-                    v.evaluateJavascript(toolJs, null);
-                    prefs.edit().putString("last", url).apply();
-                } else if (HOME.equals(url)) {
-                    prefs.edit().remove("last").apply();
-                }
+                if (url.startsWith("http") && !isApp(url)) v.evaluateJavascript(toolJs, null);
+                if (url.startsWith("http") && !HOME.equals(url)) prefs.edit().putString("last", url).apply();
+                else if (HOME.equals(url)) prefs.edit().remove("last").apply();
             }
 
             @Override
-            public boolean shouldOverrideUrlLoading(WebView v, android.webkit.WebResourceRequest req) {
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
                 String sc = req.getUrl().getScheme();
-                if ("http".equals(sc) || "https".equals(sc) || "file".equals(sc)) return false;
+                if ("http".equals(sc) || "https".equals(sc)) return false;
                 try { startActivity(new Intent(Intent.ACTION_VIEW, req.getUrl())); } catch (Exception e) { }
                 return true;
+            }
+
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req) {
+                Uri u = req.getUrl();
+                if (!"qalami.app".equals(u.getHost())) return null;
+                return serve(u.getPath() == null ? "/" : u.getPath());
             }
         });
 
@@ -185,14 +219,13 @@ public class MainActivity extends Activity {
         });
 
         web.setDownloadListener((url, ua, disp, mime, len) -> {
-            boolean pdf = (mime != null && mime.contains("pdf")) || url.toLowerCase().split("\\?")[0].endsWith(".pdf");
-            if (pdf && url.startsWith("http")) {
-                try {
-                    web.loadUrl("https://docs.google.com/viewer?embedded=true&url=" + URLEncoder.encode(url, "UTF-8"));
-                    toast("فتحت ملف PDF في عارض، وتقدر تكتب عليه");
-                    return;
-                } catch (Exception e) { }
+            String name = URLUtil.guessFileName(url, disp, mime);
+            boolean pdf = (mime != null && mime.contains("pdf")) || name.toLowerCase().endsWith(".pdf")
+                    || url.toLowerCase().split("\\?")[0].endsWith(".pdf");
+            if (url.startsWith("blob:")) {
+                if (pdf || mime == null || mime.isEmpty() || mime.contains("octet")) { grabBlob(url, name); return; }
             }
+            if (pdf && url.startsWith("http")) { downloadPdf(url, ua, name); return; }
             try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); }
             catch (Exception e) { toast("ما قدرت أفتح الملف"); }
         });
@@ -204,9 +237,182 @@ public class MainActivity extends Activity {
 
         Uri data = getIntent() != null ? getIntent().getData() : null;
         if (saved != null) web.restoreState(saved);
-        else if (data != null) web.loadUrl(data.toString());
+        else if (data != null) openIncoming(data);
         else web.loadUrl(prefs.getString("last", HOME));
     }
+
+    // ---------- the local app pages (https://qalami.app/...) ----------
+
+    WebResourceResponse serve(String path) {
+        Map<String, String> h = new HashMap<>();
+        h.put("Cache-Control", "no-store");
+        try {
+            if (path.startsWith("/app/") && !path.contains("..")) {
+                String a = "app/" + path.substring(5);
+                return new WebResourceResponse(mime(a), mime(a).startsWith("text") || a.endsWith(".js") ? "utf-8" : null,
+                        200, "OK", h, getAssets().open(a));
+            }
+            String[] parts = path.split("/");
+            if (parts.length == 4 && parts[1].equals("doc") && parts[3].equals("doc.pdf")) {
+                File f = lib.pdf(parts[2]);
+                if (f.exists()) {
+                    h.put("Content-Length", String.valueOf(f.length()));
+                    return new WebResourceResponse("application/pdf", null, 200, "OK", h, new FileInputStream(f));
+                }
+            }
+        } catch (Exception ignored) { }
+        return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", h, new ByteArrayInputStream(new byte[0]));
+    }
+
+    static String mime(String p) {
+        if (p.endsWith(".html")) return "text/html";
+        if (p.endsWith(".js")) return "application/javascript";
+        if (p.endsWith(".css")) return "text/css";
+        if (p.endsWith(".svg")) return "image/svg+xml";
+        if (p.endsWith(".png")) return "image/png";
+        return "application/octet-stream";
+    }
+
+    void openDoc(String id) {
+        lib.update(id, "opened", System.currentTimeMillis());
+        web.loadUrl(NOTE + "?id=" + id);
+    }
+
+    // ---------- getting PDFs into the library ----------
+
+    void openIncoming(Uri data) {
+        String sc = data.getScheme();
+        if ("content".equals(sc) || "file".equals(sc)) importUri(data);
+        else web.loadUrl(data.toString());
+    }
+
+    AlertDialog progressDialog(String text) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(20), dp(20), dp(10));
+        TextView label = new TextView(this);
+        label.setText(text);
+        label.setTextSize(16);
+        ProgressBar pb = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        pb.setIndeterminate(true);
+        box.addView(label);
+        box.addView(pb);
+        return new AlertDialog.Builder(this).setView(box).setCancelable(false).show();
+    }
+
+    static String cleanTitle(String name) {
+        String t = name == null ? "" : name;
+        try { t = java.net.URLDecoder.decode(t, "UTF-8"); } catch (Exception ignored) { }
+        t = t.replaceAll("(?i)\\.pdf$", "").replace('_', ' ').trim();
+        return t.isEmpty() || t.equalsIgnoreCase("downloadfile") ? "كتاب" : t;
+    }
+
+    static boolean isPdf(File f) {
+        try (InputStream in = new FileInputStream(f)) {
+            byte[] b = new byte[1024];
+            int n = in.read(b);
+            return n > 4 && new String(b, 0, n, "ISO-8859-1").contains("%PDF");
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** Moves a downloaded PDF into the library and opens it. Runs on a worker thread. */
+    void addPdf(File tmp, String title) {
+        if (!isPdf(tmp)) { tmp.delete(); toast("الملف اللي نزل مو PDF"); return; }
+        String id = lib.add("pdf", title, "");
+        File dest = lib.pdf(id);
+        if (!tmp.renameTo(dest)) {
+            try (InputStream in = new FileInputStream(tmp); OutputStream out = new FileOutputStream(dest)) { copy(in, out); }
+            catch (Exception e) { lib.remove(id); toast("ما قدرت أحفظ الكتاب"); return; }
+            tmp.delete();
+        }
+        runOnUiThread(() -> { toast("انحفظ «" + title + "» في ملاحظاتي"); openDoc(id); });
+    }
+
+    static void copy(InputStream in, OutputStream out) throws Exception {
+        byte[] buf = new byte[1 << 16];
+        int n;
+        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+    }
+
+    void downloadPdf(String url, String ua, String name) {
+        AlertDialog dlg = progressDialog("جاري تنزيل الكتاب…");
+        String referer = web.getUrl();
+        new Thread(() -> {
+            File tmp = new File(getCacheDir(), "dl-" + UUID.randomUUID() + ".pdf");
+            try {
+                String u = url;
+                HttpURLConnection c = null;
+                for (int hop = 0; hop < 6; hop++) {
+                    c = (HttpURLConnection) new URL(u).openConnection();
+                    c.setInstanceFollowRedirects(false);
+                    c.setConnectTimeout(20000);
+                    c.setReadTimeout(60000);
+                    if (ua != null) c.setRequestProperty("User-Agent", ua);
+                    if (referer != null && referer.startsWith("http")) c.setRequestProperty("Referer", referer);
+                    String cookie = CookieManager.getInstance().getCookie(u);
+                    if (cookie != null) c.setRequestProperty("Cookie", cookie);
+                    int code = c.getResponseCode();
+                    if (code >= 300 && code < 400 && c.getHeaderField("Location") != null) {
+                        u = new URL(new URL(u), c.getHeaderField("Location")).toString();
+                        c.disconnect();
+                        continue;
+                    }
+                    if (code != 200) throw new Exception("HTTP " + code);
+                    break;
+                }
+                try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(tmp)) { copy(in, out); }
+                addPdf(tmp, cleanTitle(name));
+            } catch (Exception e) {
+                tmp.delete();
+                toast("ما قدرت أنزّل الكتاب: " + e.getMessage());
+            } finally {
+                runOnUiThread(() -> { try { dlg.dismiss(); } catch (Exception ignored) { } });
+            }
+        }, "pdf-download").start();
+    }
+
+    /** Some sites hand out blob: URLs, which only the page itself can read: it streams the bytes to us in chunks. */
+    void grabBlob(String url, String name) {
+        blobToken = UUID.randomUUID().toString();
+        blobTitle = cleanTitle(name);
+        try {
+            blobFile = new File(getCacheDir(), "blob-" + blobToken + ".pdf");
+            blobOut = new FileOutputStream(blobFile);
+        } catch (Exception e) { toast("ما قدرت أنزّل الملف"); return; }
+        toast("جاري حفظ الكتاب…");
+        String js = "(async function(){var t=" + JSONObject.quote(blobToken) + ";try{var b=await (await fetch(" + JSONObject.quote(url) + ")).blob();"
+                + "var buf=new Uint8Array(await b.arrayBuffer()),C=393216;for(var i=0;i<buf.length;i+=C){var s='',p=buf.subarray(i,i+C);"
+                + "for(var j=0;j<p.length;j+=8192)s+=String.fromCharCode.apply(null,p.subarray(j,j+8192));QalamiApp.blobPart(t,btoa(s),false)}"
+                + "QalamiApp.blobPart(t,'',true)}catch(e){QalamiApp.blobPart(t,'',true)}})()";
+        web.evaluateJavascript(js, null);
+    }
+
+    void importUri(Uri uri) {
+        AlertDialog dlg = progressDialog("جاري إضافة الملف…");
+        new Thread(() -> {
+            String name = "كتاب";
+            try (Cursor cur = getContentResolver().query(uri, null, null, null, null)) {
+                if (cur != null && cur.moveToFirst()) {
+                    int i = cur.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                    if (i >= 0) name = cur.getString(i);
+                }
+            } catch (Exception ignored) { }
+            File tmp = new File(getCacheDir(), "import-" + UUID.randomUUID() + ".pdf");
+            try (InputStream in = getContentResolver().openInputStream(uri); OutputStream out = new FileOutputStream(tmp)) {
+                copy(in, out);
+                addPdf(tmp, cleanTitle(name));
+            } catch (Exception e) {
+                tmp.delete();
+                toast("ما قدرت أفتح الملف");
+            } finally {
+                runOnUiThread(() -> { try { dlg.dismiss(); } catch (Exception ignored) { } });
+            }
+        }, "pdf-import").start();
+    }
+
+    // ---------- activity plumbing ----------
 
     @Override
     protected void onResume() {
@@ -215,9 +421,15 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onPause() {
+        super.onPause();
+        if (web != null) web.evaluateJavascript("window.qalamiFlush&&window.qalamiFlush()", null);
+    }
+
+    @Override
     protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
-        if (i.getData() != null) web.loadUrl(i.getData().toString());
+        if (i.getData() != null) openIncoming(i.getData());
     }
 
     @Override
@@ -233,6 +445,10 @@ public class MainActivity extends Activity {
             fileCb = null;
             return;
         }
+        if (req == IMPORT) {
+            if (res == RESULT_OK && data != null && data.getData() != null) importUri(data.getData());
+            return;
+        }
         super.onActivityResult(req, res, data);
     }
 
@@ -243,7 +459,9 @@ public class MainActivity extends Activity {
     }
 
     void showUrl(String url) {
-        if (!address.hasFocus()) address.setText(HOME.equals(url) ? "" : url);
+        boolean note = url != null && url.startsWith(NOTE);
+        bar.setVisibility(note ? View.GONE : View.VISIBLE);
+        if (!address.hasFocus()) address.setText(isApp(url) ? "" : url);
         star.setText(isBookmarked(url) ? "★" : "☆");
     }
 
@@ -283,7 +501,7 @@ public class MainActivity extends Activity {
 
     void toggleBookmark() {
         String url = web.getUrl();
-        if (url == null || !url.startsWith("http")) { toast("افتح موقع أول عشان تحفظه"); return; }
+        if (url == null || !url.startsWith("http") || isApp(url)) { toast("افتح موقع أول عشان تحفظه"); return; }
         if (isBookmarked(url)) {
             removeBookmark(url);
             toast("انشال من المحفوظة");
@@ -302,50 +520,93 @@ public class MainActivity extends Activity {
     }
 
     void toast(String t) {
-        Toast.makeText(this, t, Toast.LENGTH_SHORT).show();
+        runOnUiThread(() -> Toast.makeText(this, t, Toast.LENGTH_LONG).show());
     }
 
     String readAsset(String name) {
         try (InputStream in = getAssets().open(name)) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] buf = new byte[8192];
-            int n;
-            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            copy(in, out);
             return out.toString("UTF-8");
         } catch (Exception e) {
             return "";
         }
     }
 
+    /** Called from the app's own pages only (https://qalami.app), except blobPart which needs our one-time token. */
     class Bridge {
-        @JavascriptInterface
-        public String list() {
-            return onHome ? prefs.getString("bookmarks", "[]") : "[]";
+        @JavascriptInterface public String list() { return onApp ? lib.all().toString() : "[]"; }
+
+        @JavascriptInterface public String meta(String id) {
+            if (!onApp) return "null";
+            JSONObject o = lib.get(id);
+            return o == null ? "null" : o.toString();
         }
 
-        @JavascriptInterface
-        public void open(String text) {
-            if (onHome) runOnUiThread(() -> go(text));
+        @JavascriptInterface public String createNotebook(String title, String paper) {
+            if (!onApp) return "";
+            String p = paper.matches("lined|grid|blank|dots") ? paper : "lined";
+            return lib.add("notebook", title.trim().isEmpty() ? "دفتر جديد" : title.trim(), p);
         }
 
-        @JavascriptInterface
-        public String version() {
-            return Updater.currentName(MainActivity.this);
+        @JavascriptInterface public void rename(String id, String title) { if (onApp && !title.trim().isEmpty()) lib.update(id, "title", title.trim()); }
+
+        @JavascriptInterface public void remove(String id) { if (onApp) lib.remove(id); }
+
+        @JavascriptInterface public void setPages(String id, int n) { if (onApp) lib.update(id, "pages", Math.max(1, Math.min(2000, n))); }
+
+        @JavascriptInterface public void setPage(String id, int n) { if (onApp) lib.update(id, "page", n); }
+
+        @JavascriptInterface public String loadInk(String id) { return onApp ? lib.loadInk(id) : "{}"; }
+
+        @JavascriptInterface public boolean saveInk(String id, String json) { return onApp && lib.saveInk(id, json); }
+
+        @JavascriptInterface public void openDoc(String id) { if (onApp) runOnUiThread(() -> MainActivity.this.openDoc(id)); }
+
+        @JavascriptInterface public void home() { if (onApp) runOnUiThread(() -> web.loadUrl(HOME)); }
+
+        @JavascriptInterface public void importPdf() {
+            if (!onApp) return;
+            runOnUiThread(() -> {
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("application/pdf");
+                try { startActivityForResult(i, IMPORT); } catch (Exception e) { toast("ما لقيت مدير ملفات"); }
+            });
         }
 
-        @JavascriptInterface
-        public void checkUpdate() {
-            if (onHome) runOnUiThread(() -> updater.check(true));
+        @JavascriptInterface public void open(String text) { if (onApp) runOnUiThread(() -> go(text)); }
+
+        @JavascriptInterface public String bookmarks() { return onApp ? prefs.getString("bookmarks", "[]") : "[]"; }
+
+        @JavascriptInterface public void removeBookmark(String url) { if (onApp) MainActivity.this.removeBookmark(url); }
+
+        @JavascriptInterface public void openMac() {
+            if (onApp) runOnUiThread(() -> startActivity(new Intent(MainActivity.this, RemoteActivity.class)));
         }
 
-        @JavascriptInterface
-        public void openMac() {
-            if (onHome) runOnUiThread(() -> startActivity(new Intent(MainActivity.this, RemoteActivity.class)));
-        }
+        @JavascriptInterface public String version() { return Updater.currentName(MainActivity.this); }
 
-        @JavascriptInterface
-        public void remove(String url) {
-            if (onHome) removeBookmark(url);
+        @JavascriptInterface public void checkUpdate() { if (onApp) runOnUiThread(() -> updater.check(true)); }
+
+        @JavascriptInterface public void blobPart(String token, String b64, boolean done) {
+            synchronized (MainActivity.this) {
+                if (token == null || !token.equals(blobToken) || blobOut == null) return;
+                try {
+                    if (!b64.isEmpty()) blobOut.write(Base64.decode(b64, Base64.DEFAULT));
+                    if (done) {
+                        blobOut.close();
+                        blobOut = null;
+                        blobToken = null;
+                        File f = blobFile;
+                        String t = blobTitle;
+                        new Thread(() -> addPdf(f, t)).start();
+                    }
+                } catch (Exception e) {
+                    blobToken = null;
+                    toast("ما قدرت أحفظ الملف");
+                }
+            }
         }
     }
 }

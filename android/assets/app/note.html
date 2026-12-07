@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=4">
+<title>قلمي</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;background:#e6eaf2;color:#14182b;font:16px/1.5 system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+#pages{padding:18px 0 90px}
+.page{position:relative;margin:0 auto 18px;background:#fff;box-shadow:0 2px 10px rgba(10,20,60,.16);border-radius:2px;overflow:hidden}
+.page canvas{position:absolute;left:0;top:0;width:100%;height:100%}
+.page .ink{pointer-events:none;touch-action:auto}
+body.write .page .ink{pointer-events:auto;touch-action:none}
+.page .num{position:absolute;bottom:6px;left:0;right:0;text-align:center;font-size:12px;color:#9aa3bd;pointer-events:none}
+.bar{position:fixed;top:50%;left:10px;transform:translateY(-50%);display:flex;flex-direction:column;gap:3px;padding:6px;background:#fff;border-radius:16px;
+ box-shadow:0 6px 24px rgba(0,0,0,.22),0 0 0 1px rgba(0,0,0,.08);max-height:calc(100vh - 20px);overflow-y:auto;z-index:3;direction:ltr}
+.bar.r{left:auto;right:10px}
+.bar button{all:unset;box-sizing:border-box;flex:none;width:46px;height:42px;border-radius:11px;display:grid;place-items:center;cursor:pointer;color:#333}
+.bar button:focus-visible{outline:2px solid #1d3fbf}
+.bar button.on{background:#e3e9ff;color:#1d3fbf}
+.bar button.eye{background:#eef1fb;color:#1d3fbf}.bar button.eye.w{background:#1d3fbf;color:#fff}
+.bar button.danger{background:#e11d48;color:#fff}
+.bar svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sw{width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+.bar button.sel .sw{box-shadow:0 0 0 2px #fff,0 0 0 4px #1d3fbf}
+.dot{background:#333;border-radius:50%}
+.bar hr{all:unset;display:block;height:1px;background:#e3e6ee;margin:2px 6px}
+.toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#14182b;color:#fff;padding:8px 16px;border-radius:999px;font-weight:600;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:4;white-space:nowrap}
+.toast.show{opacity:1}
+.pg{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:rgba(20,24,43,.85);color:#fff;border:0;border-radius:999px;padding:0 16px;height:40px;font:600 15px system-ui;z-index:3}
+.title{position:fixed;top:0;left:0;right:0;height:0}
+.loading{text-align:center;padding:80px 20px;color:#4a5270;font-size:18px}
+.jump{position:fixed;inset:0;background:rgba(10,15,35,.45);display:none;align-items:center;justify-content:center;z-index:5;padding:16px}
+.jump.on{display:flex}
+.jump div{background:#fff;border-radius:16px;padding:20px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.jump input{font:18px system-ui;width:110px;height:48px;border:1px solid #cfdcf3;border-radius:10px;padding:0 12px;text-align:center}
+.jump button{font:700 16px system-ui;height:48px;border:0;border-radius:10px;padding:0 18px;background:#1d3fbf;color:#fff}
+.jump button.s{background:#e3e9ff;color:#1d3fbf}
+</style></head><body>
+<div id="pages"><p class="loading" id="loading">جاري الفتح…</p></div>
+<div class="bar" id="bar"></div>
+<div class="toast" id="toast"></div>
+<button class="pg" id="pg" type="button" aria-label="روح لصفحة"></button>
+<div class="jump" id="jump"><div><span>روح لصفحة</span><input id="jumpN" type="number" inputmode="numeric" min="1"><button id="jumpGo" type="button">روح</button><button class="s" id="jumpX" type="button">إلغاء</button></div></div>
+<script src="pdfjs/pdf.min.js"></script>
+<script src="note.js"></script>
+</body></html>
