@@ -563,6 +563,33 @@ function paintInk(i, ctx, hctx, k) {
   }
   ctx.globalAlpha = 1; hctx.globalAlpha = 1; ctx.globalCompositeOperation = hctx.globalCompositeOperation = 'source-over';
 }
+// While a stroke is being drawn, the finished ink is kept as a picture and only the new stroke
+// is drawn on top each frame, so writing stays fast even on a page full of notes.
+function copyCanvas(c) { const o = document.createElement('canvas'); o.width = c.width; o.height = c.height; if (c.width && c.height) o.getContext('2d').drawImage(c, 0, 0); return o; }
+function makeSnap(i) {
+  const p = pages[i]; if (!p || !p.mounted) return;
+  const cur = S.cur; S.cur = null; drawInk(i); S.cur = cur;
+  p.snap = { ink: p.ink, hd: p.inkHd, R: p.hdR, a: copyCanvas(p.ink), b: copyCanvas(p.hl), c: p.inkHd ? copyCanvas(p.inkHd) : null, d: p.inkHd ? copyCanvas(p.hlHd) : null };
+}
+function drawLive(i) {
+  const p = pages[i], sn = p && p.snap;
+  if (!sn || !p.mounted || sn.ink !== p.ink || sn.hd !== p.inkHd || sn.R !== p.hdR || !S.cur || S.curPage !== i || S.cur.k === 'lasso') return false;
+  const isHl = kindOf(S.cur) === 'hl';
+  const put = (c, h, src, srcH, k, R) => {
+    const x = c.getContext('2d'), y = h.getContext('2d');
+    for (const [z, im] of [[x, src], [y, srcH]]) { z.setTransform(1, 0, 0, 1, 0, 0); z.globalAlpha = 1; z.globalCompositeOperation = 'copy'; z.drawImage(im, 0, 0); z.globalCompositeOperation = 'source-over'; if (R) z.setTransform(1, 0, 0, 1, -R.x * R.d, -R.y * R.d); }
+    drawItem(isHl ? y : x, S.cur, k);
+    x.setTransform(1, 0, 0, 1, 0, 0); y.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = y.globalAlpha = 1; x.globalCompositeOperation = y.globalCompositeOperation = 'source-over';
+  };
+  const k0 = p.ink.width / U;
+  put(p.ink, p.hl, sn.a, sn.b, k0, null);
+  if (p.hdR && p.inkHd && sn.c) {
+    const R = p.hdR, kk = p.ink.width / W, xc = p.ink.getContext('2d'), hc = p.hl.getContext('2d');
+    xc.clearRect(R.x * kk + 1, R.y * kk + 1, R.w * kk - 2, R.h * kk - 2); hc.clearRect(R.x * kk + 1, R.y * kk + 1, R.w * kk - 2, R.h * kk - 2);
+    put(p.inkHd, p.hlHd, sn.c, sn.d, W * R.d / U, R);
+  }
+  return true;
+}
 function drawInk(i) {
   const p = pages[i]; if (!p || !p.mounted) return;
   const c = p.ink, ctx = c.getContext('2d'), hx0 = p.hl.getContext('2d');
@@ -580,7 +607,7 @@ function drawInk(i) {
   }
 }
 let rq = 0, rqPages = new Set();
-function req(i) { rqPages.add(i); if (!rq) rq = requestAnimationFrame(() => { rq = 0; const ps = [...rqPages]; rqPages.clear(); ps.forEach(drawInk); }); }
+function req(i) { rqPages.add(i); if (!rq) rq = requestAnimationFrame(() => { rq = 0; const ps = [...rqPages]; rqPages.clear(); ps.forEach(j => { if (!drawLive(j)) { drawInk(j); if (S.cur && S.curPage === j && S.cur.k !== 'lasso' && S.pid !== null) { makeSnap(j); drawLive(j); } } }); }); }
 let tempHold = LS.get('temphold', 10000), tempLast = 0, fading = false;
 function tempAlpha(now) {
   if (S.cur && S.cur.k === 'temp') return 1;
@@ -738,7 +765,7 @@ pagesEl.addEventListener('pointermove', e => {
   if (e.pointerType !== 'pen' || e.buttons || S.eye) { hover.style.display = 'none'; return; }
   const c = e.target.closest && e.target.closest('canvas.ink'); if (!c) { hover.style.display = 'none'; return; }
   const k = c.getBoundingClientRect().width / U;
-  const w = S.tool === 'eraser' ? 28 : S.tool === 'temp' ? 8 : Math.max(6, (active().w || 3) * (S.tool === 'slot' ? 1 : 1) + 4);
+  const w = S.tool === 'eraser' ? 34 : S.tool === 'temp' ? 8 : Math.max(6, (active().w || 3) * (S.tool === 'slot' ? 1 : 1) + 4);
   hover.style.display = 'block'; hover.style.width = hover.style.height = w + 'px';
   hover.style.left = e.clientX + 'px'; hover.style.top = e.clientY + 'px';
   hover.style.background = S.tool === 'eraser' ? 'rgba(255,255,255,.4)' : 'transparent';
@@ -760,7 +787,7 @@ pagesEl.addEventListener('pointerdown', e => {
   if (S.tool === 'lasso' && S.sel) clearSel();
   try { c.setPointerCapture(e.pointerId); } catch (x2) {}
   S.pid = e.pointerId; S.curPage = i; S.canvas = c;
-  if (S.tool === 'eraser') { S.er = { before: (ink[i] || []).slice(), hit: false, r: 12 * perPx }; erase(i, x, y); return; }
+  if (S.tool === 'eraser') { S.er = { before: (ink[i] || []).slice(), hit: false, r: 12 * 1.4 * perPx }; hover.style.display = 'none'; eraserRing(e); erase(i, x, y); return; }
   if (S.tool === 'lasso') { S.cur = { k: 'lasso', p: [x, y] }; req(i); return; }
   if (S.tool === 'temp') { S.cur = { k: 'temp', c: '#ff3b30', w: r1(4 * perPx), p: [r1(x), r1(y)] }; req(i); return; }
   const pen = active();
@@ -811,6 +838,14 @@ function snapShape() {
   req(S.curPage);
 }
 
+// a soft see-through circle that shows where the eraser is rubbing
+const ring = mk('div', '', document.body);
+ring.style.cssText = 'position:fixed;z-index:5;pointer-events:none;border-radius:50%;display:none;transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(140,150,170,.28) 0,rgba(140,150,170,.22) 60%,rgba(140,150,170,.06) 100%);border:1.5px solid rgba(90,100,120,.45);box-shadow:0 0 10px 2px rgba(120,130,150,.35);backdrop-filter:blur(1.5px);-webkit-backdrop-filter:blur(1.5px)';
+function eraserRing(e) {
+  if (!e) { ring.style.display = 'none'; return; }
+  const d = Math.round(2 * 12 * 1.4); ring.style.width = ring.style.height = d + 'px';
+  ring.style.left = e.clientX + 'px'; ring.style.top = e.clientY + 'px'; ring.style.display = 'block';
+}
 function erase(i, x, y) {
   const list = ink[i] || [], keep = list.filter(s => !hit(s, x, y, S.er.r));
   if (keep.length !== list.length) { ink[i] = keep; S.er.hit = true; drawInk(i); }
@@ -818,6 +853,7 @@ function erase(i, x, y) {
 pagesEl.addEventListener('pointermove', e => {
   if (e.pointerId !== S.pid) return;
   e.preventDefault();
+  if (S.er) eraserRing(e);
   const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
   for (const v of (evs.length ? evs : [e])) {
     const [x, y] = units(v, S.canvas);
@@ -836,6 +872,8 @@ function end(e) {
   if (e.pointerId !== S.pid) return;
   S.pid = null;
   const i = S.curPage;
+  if (pages[i]) pages[i].snap = null;
+  eraserRing(null);
   if (S.er) { if (S.er.hit) { S.undo.push({ p: i, before: S.er.before }); S.redo = []; save(); } S.er = null; return; }
   clearTimeout(holdT);
   const s = S.cur; S.cur = null;
@@ -857,7 +895,7 @@ function end(e) {
   (ink[i] = ink[i] || []).push(s); drawInk(i); save();
 }
 pagesEl.addEventListener('pointerup', end);
-pagesEl.addEventListener('pointercancel', e => { if (e.pointerId === S.pid && S.cur && S.cur.k !== 'temp') { S.cur = null; S.pid = null; drawInk(S.curPage); } else end(e); });
+pagesEl.addEventListener('pointercancel', e => { eraserRing(null); if (e.pointerId === S.pid && S.cur && S.cur.k !== 'temp') { S.cur = null; S.pid = null; drawInk(S.curPage); } else end(e); });
 
 // ---------- pan and pinch-zoom: only the pages move, the tools stay put ----------
 let pinch = null, pan = null, fling = 0;
@@ -865,12 +903,32 @@ function touchesFor(e) {
   const all = [...e.touches];
   return S.eye ? all : all.filter(t => t.touchType !== 'stylus');
 }
+// tap with two fingers = undo, three fingers = redo (like Huawei Notes and GoodNotes)
+let tap = null;
+function tapTrack(e) {
+  const fingers = [...e.touches].filter(t => t.touchType !== 'stylus');
+  if (e.type === 'touchstart') {
+    if (!tap || !e.touches.length) tap = { t: performance.now(), n: 0, moved: false, at: {} };
+    if (fingers.length !== e.touches.length) { tap.moved = true; return; }
+    tap.n = Math.max(tap.n, fingers.length);
+    for (const f of e.changedTouches) tap.at[f.identifier] = [f.clientX, f.clientY];
+  } else if (e.type === 'touchmove' && tap) {
+    for (const f of e.changedTouches) { const a = tap.at[f.identifier]; if (a && Math.hypot(f.clientX - a[0], f.clientY - a[1]) > 14) tap.moved = true; }
+  } else if (e.type === 'touchcancel') tap = null;
+  else if (tap && !e.touches.length) {
+    const t = tap; tap = null;
+    if (!t.moved && performance.now() - t.t < 350 && t.n >= 2) {
+      if (t.n === 2) { undo(); say('تراجع'); } else { redo(); say('إعادة'); }
+    }
+  }
+}
+for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) sc.addEventListener(ev, tapTrack, { passive: true, capture: true });
 sc.addEventListener('touchstart', e => {
   if (e.target.closest && (e.target.closest('.sel') || e.target.closest('.selbar'))) return;
   cancelAnimationFrame(fling);
   const ts = touchesFor(e);
   if (ts.length >= 2) {
-    if (S.cur && S.pid !== null) { S.cur = null; S.pid = null; drawInk(S.curPage); }
+    if (S.pid !== null) { if (S.er) { ink[S.curPage] = S.er.before; S.er = null; } if (S.cur && S.cur.k === 'temp') S.cur = null; S.cur = null; S.pid = null; if (pages[S.curPage]) pages[S.curPage].snap = null; eraserRing(null); drawInk(S.curPage); }
     const [a, b] = ts, r = sc.getBoundingClientRect();
     const mx = (a.clientX + b.clientX) / 2 - r.left, my = (a.clientY + b.clientY) / 2 - r.top;
     pinch = { d0: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), z0: Z, m0: [mx, my], m: [mx, my], f: 1, c: [sc.scrollLeft + mx, sc.scrollTop + my] };
@@ -1200,7 +1258,7 @@ function pickArea() {
   });
 }
 window.QNote = {
-  get meta() { return meta; }, get pages() { return N; }, get isPdf() { return !!pdf; },
+  get meta() { return meta; }, get pages() { return N; }, get strokes() { return (ink[currentPage()] || []).length; }, get isPdf() { return !!pdf; },
   current: () => currentPage(), go: i => scrollToPage(i), pageImage, pageText, pickArea, say,
   onLayout: () => { placeBar(); setTimeout(() => { const c = currentPage(); if (Z === 1) { layout(); scrollToPage(c); } placeBar(); }, 60); }
 };

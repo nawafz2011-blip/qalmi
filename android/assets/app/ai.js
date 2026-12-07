@@ -5,7 +5,7 @@ const Q = window.QalamiApp || {}, N = () => window.QNote;
 const LS = { get: (k, d) => { try { const v = localStorage.getItem('qalami:ai:' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set: (k, v) => { try { localStorage.setItem('qalami:ai:' + k, JSON.stringify(v)); } catch (e) {} } };
 const MODEL_URL = 'https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf';
-const GEMINI = ['gemini-flash-latest', 'gemini-2.5-flash'];
+const GEMINI = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
 const el = (tag, cls, par, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (par) par.appendChild(e); return e; };
 const key = () => { try { return (Q.aiKey && Q.aiKey()) || LS.get('key', ''); } catch (e) { return ''; } };
 const setKey = k => { try { if (Q.setAiKey) return Q.setAiKey(k); } catch (e) {} LS.set('key', k); };
@@ -53,13 +53,16 @@ function engine() {
 }
 
 async function gemini(contents, sys, onText, signal) {
-  let last = '';
-  for (const m of GEMINI) {
+  let last = '', busy = 0;
+  const order = GEMINI.slice(); const good = LS.get('gm', ''); if (good && order.includes(good)) order.splice(order.indexOf(good), 1), order.unshift(good);
+  for (let round = 0; round < 2; round++) for (const m of order) {
+    if (signal.aborted) throw new DOMException('stop', 'AbortError');
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:streamGenerateContent?alt=sse`, {
       method: 'POST', signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key() },
       body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents, generationConfig: { temperature: 0.3 } })
     });
     if (r.status === 404) { last = 'model'; continue; }
+    if (r.status >= 500 || (r.status === 429 && /high demand|overload|unavailable/i.test(await r.clone().text()))) { busy++; onText('⏳ Gemini مشغول، أجرب نموذج ثاني…'); await new Promise(z => setTimeout(z, 700 * (round + 1))); continue; }
     if (!r.ok) {
       let msg = ''; try { msg = (await r.json()).error.message; } catch (e) {}
       if (r.status === 400 && /key/i.test(msg)) throw new Error('المفتاح غلط. افتح الإعدادات وحطه من جديد.');
@@ -77,9 +80,11 @@ async function gemini(contents, sys, onText, signal) {
         try { const j = JSON.parse(line.slice(5)); const p = j.candidates?.[0]?.content?.parts || []; for (const x of p) if (x.text && !x.thought) { all += x.text; onText(all); } } catch (e) {}
       }
     }
+    LS.set('gm', m);
     return all;
   }
-  throw new Error('ما لقيت نموذج Gemini شغال' + (last ? '' : ''));
+  if (busy) throw new Error('BUSY');
+  throw new Error('ما لقيت نموذج Gemini شغال.');
 }
 
 async function loadLocal(onProg) {
@@ -325,7 +330,15 @@ async function ask(prompt, o = {}) {
       const contents = hist.map(h => ({ role: h.role, parts: [
         ...(h.imgs || []).map(b => ({ inline_data: { mime_type: 'image/jpeg', data: b } })),
         { text: (h.ctx ? h.ctx + '\n\n' : '') + h.text }] }));
-      reply = await gemini(contents, RULES + DRAW, paint, ctl.signal);
+      try { reply = await gemini(contents, RULES + DRAW, paint, ctl.signal); }
+      catch (e) {
+        if (e.message !== 'BUSY') throw e;
+        if (!localReady() || o.vision) throw new Error('Gemini مزحوم الحين من جهة قوقل (مو منك). جرب بعد دقيقة.' + (localReady() ? '' : ' أو حمّل العقل اللي بدون نت من ⚙ عشان يشتغل بداله.'));
+        paint('⏳ Gemini مزحوم، أكمل بالعقل اللي في الجهاز…');
+        const g = hist[0].ctx ? hist : hist;
+        const msgs = [{ role: 'system', content: RULES_LOCAL }].concat(g.map(h => ({ role: h.role === 'model' ? 'assistant' : 'user', content: (h.ctx ? h.ctx + '\n\n' : '') + h.text })));
+        reply = await local(msgs, paint, ctl.signal);
+      }
     } else {
       const msgs = [{ role: 'system', content: RULES_LOCAL }].concat(hist.map(h => ({ role: h.role === 'model' ? 'assistant' : 'user', content: (h.ctx ? h.ctx + '\n\n' : '') + h.text })));
       reply = await local(msgs, paint, ctl.signal);
