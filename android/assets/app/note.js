@@ -58,7 +58,7 @@ const ICON = {
   lasso: 'M12 4c4.7 0 8 2.4 8 5.5S16.7 15 12 15c-1.2 0-2.3-.2-3.3-.5M5.5 12.6C4.6 11.7 4 10.6 4 9.5 4 6.4 7.3 4 12 4M8 14c-1.5 1.5-1 4 1 5',
   temp: 'M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1',
   line: 'M5 19L19 5', rect: 'M4 6h16v12H4z', ellipse: 'M12 5c4.4 0 8 3.1 8 7s-3.6 7-8 7-8-3.1-8-7 3.6-7 8-7z', arrow: 'M5 19L19 5M10 5h9v9',
-  text: 'M5 6V4h14v2M12 4v16M9 20h6', grip: 'M8 9h.01M12 9h.01M16 9h.01M8 15h.01M12 15h.01M16 15h.01'
+  text: 'M5 6V4h14v2M12 4v16M9 20h6', image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 8.5h.01', ruler: 'M3 15.5L15.5 3 21 8.5 8.5 21zM7 12l2 2M10 9l2 2M13 6l2 2', clock: 'M12 4a8.5 8.5 0 1 0 0 17 8.5 8.5 0 1 0 0-17zM12 8.5v4.5l3 2M9.5 2h5', grip: 'M8 9h.01M12 9h.01M16 9h.01M8 15h.01M12 15h.01M16 15h.01'
 };
 
 // ---------- saving ----------
@@ -79,6 +79,7 @@ const tablist = mk('div', 'tablist', tabsEl);
 mk('span', 'sep-v', tabsEl);
 ib(tabsEl, 'تراجع', ICON.undo, () => undo());
 ib(tabsEl, 'إعادة', ICON.redo, () => redo());
+const timerBtn = ib(tabsEl, 'مؤقت المذاكرة', ICON.clock, () => openTimerMenu(timerBtn));
 const lookBtn = ib(tabsEl, 'المظهر', ICON.look, e => openLook(lookBtn));
 ib(tabsEl, 'تصدير PDF', ICON.share, () => exportPdf());
 function renderTabs() {
@@ -117,6 +118,8 @@ const lassoB = ib(bar, 'تحديد ونقل الكتابة', ICON.lasso, () => s
 const tempB = ib(bar, 'قلم مؤقت', ICON.temp, () => { if (S.tool === 'temp' && !S.eye) openTempMenu(tempB); else setTool('temp'); });
 const shapeB = ib(bar, 'أشكال', ICON.line, () => { if (S.tool === 'shape' && !S.eye) openShapeMenu(shapeB); else setTool('shape'); });
 const textB = ib(bar, 'نص بالكيبورد', ICON.text, () => { if (S.tool === 'text' && !S.eye) openColor(textB); else setTool('text'); });
+const imgB = ib(bar, 'صورة', ICON.image, () => openImgMenu(imgB));
+const ruleB = ib(bar, 'مسطرة', ICON.ruler, () => toggleRuler());
 mk('hr', '', bar);
 // ready thicknesses (thin / medium / thick) and quick colours, like Huawei Notes
 const WIDTHS = { pen: [2, 4, 6], hl: [16, 28, 40], shape: [2, 4, 6], text: [18, 24, 32] };
@@ -326,7 +329,7 @@ function openLook(anchor) {
   } else {
     mk('h5', '', menu, 'نوع الورق');
     const s3 = mk('div', 'seg', menu);
-    [['lined', 'مسطّر'], ['grid', 'مربعات'], ['dots', 'نقاط'], ['blank', 'سادة']].forEach(([k, n]) => {
+    [['lined', 'مسطّر'], ['grid', 'مربعات'], ['math', 'رياضيات'], ['dots', 'نقاط'], ['blank', 'سادة']].forEach(([k, n]) => {
       const b = mk('button', (meta.paper || 'lined') === k ? 'on' : '', s3, n); b.type = 'button';
       b.onclick = () => { meta.paper = k; Q.setProp(id, 'paper', k); redrawAll(); openLook(anchor); };
     });
@@ -353,6 +356,10 @@ function drawPaper(ctx, w, h) {
     ctx.strokeStyle = col[2]; ctx.lineWidth = Math.max(1, k);
     for (let x = 25; x < U; x += 25) { ctx.beginPath(); ctx.moveTo(x * k, 0); ctx.lineTo(x * k, h); ctx.stroke(); }
     for (let y = 25; y < h / k; y += 25) { ctx.beginPath(); ctx.moveTo(0, y * k); ctx.lineTo(w, y * k); ctx.stroke(); }
+  } else if (paper === 'math') {
+    // squared paper for maths: small squares, a bolder line every 5
+    for (let x = 20, n = 1; x < U; x += 20, n++) { ctx.strokeStyle = n % 5 ? col[2] : col[3]; ctx.lineWidth = Math.max(1, (n % 5 ? 0.8 : 1.5) * k); ctx.beginPath(); ctx.moveTo(x * k, 0); ctx.lineTo(x * k, h); ctx.stroke(); }
+    for (let y = 20, n = 1; y < h / k; y += 20, n++) { ctx.strokeStyle = n % 5 ? col[2] : col[3]; ctx.lineWidth = Math.max(1, (n % 5 ? 0.8 : 1.5) * k); ctx.beginPath(); ctx.moveTo(0, y * k); ctx.lineTo(w, y * k); ctx.stroke(); }
   } else if (paper === 'dots') {
     ctx.fillStyle = col[3];
     for (let x = 25; x < U; x += 25) for (let y = 25; y < h / k; y += 25) { ctx.beginPath(); ctx.arc(x * k, y * k, Math.max(1, 1.7 * k), 0, 7); ctx.fill(); }
@@ -515,9 +522,30 @@ function hdPage(p, R, d, gen) {
 const kindOf = s => s.k || (s.hl ? 'hl' : s.sh ? 'shape' : 'pen');
 const isRtl = s => /[֐-ࣿ]/.test(s);
 function seg(ctx, x1, y1, x2, y2, w) { ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
+// pictures in the notebook (from the gallery or the camera)
+const IMGS = {};
+function imgOf(src) {
+  let im = IMGS[src];
+  if (!im) {
+    im = IMGS[src] = new Image();
+    im.onload = () => pages.forEach(p => { if (p.mounted && (ink[p.i] || []).some(x => x.src === src)) { p.snap = null; drawInk(p.i); } });
+    im.src = src;
+  }
+  return im;
+}
+function preloadImgs() {
+  const all = []; for (const k in ink) for (const s of ink[k] || []) if (s.t === 'img') all.push(imgOf(s.src).decode().catch(() => {}));
+  return Promise.all(all);
+}
 function drawItem(ctx, s, k, fade) {
   ctx.globalCompositeOperation = 'source-over';
   const a0 = fade == null ? 1 : fade;
+  if (s.t === 'img') {
+    const im = imgOf(s.src); ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+    if (im.complete && im.naturalWidth) ctx.drawImage(im, s.x * k, s.y * k, s.w * k, s.h * k);
+    else { ctx.fillStyle = 'rgba(120,130,150,.15)'; ctx.fillRect(s.x * k, s.y * k, s.w * k, s.h * k); }
+    return;
+  }
   if (s.t === 'text') {
     ctx.globalAlpha = a0; ctx.fillStyle = s.c; ctx.shadowBlur = 0;
     ctx.font = (s.s * k) + 'px Plex, system-ui, sans-serif'; ctx.textBaseline = 'top';
@@ -556,11 +584,11 @@ function drawItem(ctx, s, k, fade) {
 }
 // highlighter goes on its own layer that is multiplied onto the page (text stays black under it);
 // pens go on the layer above, solid, like real ink
-function hlFirst(list) { list = list || []; const h = s => s.t !== 'text' && kindOf(s) === 'hl'; return list.filter(h).concat(list.filter(s => !h(s))); }
+function hlFirst(list) { list = list || []; const im = s => s.t === 'img', h = s => !s.t && kindOf(s) === 'hl'; return list.filter(im).concat(list.filter(h), list.filter(s => !im(s) && !h(s))); }
 function paintInk(i, ctx, hctx, k) {
-  const now = performance.now(), isHl = s => s.t !== 'text' && kindOf(s) === 'hl';
+  const now = performance.now(), isHl = s => !s.t && kindOf(s) === 'hl';
   const put = (s, f) => drawItem(isHl(s) ? hctx : ctx, s, k, f);
-  for (const s of ink[i] || []) put(s);
+  for (const s of hlFirst(ink[i])) put(s);
   const fade = tempAlpha(now);
   for (const t of S.temp) if (t.page === i) put(t.s, fade);
   if (S.cur && S.curPage === i && S.cur.k !== 'lasso') put(S.cur);
@@ -645,8 +673,10 @@ function redo() {
 }
 
 // ---------- geometry ----------
+function boxOf(s) { return s.t === 'img' ? [s.x, s.y, s.x + s.w, s.y + s.h] : textBox(s); }
 function textBox(s) { const x1 = s.rtl ? s.x - s.bw : s.x; return [x1, s.y, x1 + s.bw, s.y + s.bh]; }
 function hit(s, x, y, r) {
+  if (s.t === 'img') return false;   // the eraser leaves pictures alone; delete them with the lasso
   if (s.t === 'text') { const b = textBox(s); return x >= b[0] - r && x <= b[2] + r && y >= b[1] - r && y <= b[3] + r; }
   const m = r + s.w / 2, p = s.p;
   if (p.length <= 2) return Math.hypot(p[0] - x, p[1] - y) < m;
@@ -668,12 +698,13 @@ function inPoly(x, y, poly) {
 function bounds(items) {
   let a = [1e9, 1e9, -1e9, -1e9];
   for (const s of items) {
-    if (s.t === 'text') { const b = textBox(s); a = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]; continue; }
+    if (s.t === 'text' || s.t === 'img') { const b = boxOf(s); a = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]; continue; }
     for (let i = 0; i < s.p.length; i += 2) { a[0] = Math.min(a[0], s.p[i] - s.w / 2); a[2] = Math.max(a[2], s.p[i] + s.w / 2); a[1] = Math.min(a[1], s.p[i + 1] - s.w / 2); a[3] = Math.max(a[3], s.p[i + 1] + s.w / 2); }
   }
   return a;
 }
 const r1 = v => Math.round(v * 10) / 10;
+function unitsAt(cx, cy, c) { const r = c.getBoundingClientRect(); return [(cx - r.left) / r.width * U, (cy - r.top) / r.width * U]; }
 function units(e, c) { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * U, (e.clientY - r.top) / r.width * U, U / r.width]; }
 function shapePoints(kind, x1, y1, x2, y2) {
   if (kind === 'line') return [x1, y1, x2, y2];
@@ -712,6 +743,9 @@ function makeSel(page, items) {
     const copies = S.sel.items.map(s => { const c = JSON.parse(JSON.stringify(s)); move(c, 30, 30); return c; });
     ink[page] = ink[page].concat(copies); drawInk(page); save(); makeSel(page, copies);
   });
+  const grow = f => { record(page); const b = bounds(S.sel.items), cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2; S.sel.items.forEach(s => scaleItem(s, f, cx, cy)); placeSel(); drawInk(page); save(); };
+  act('كبّر', () => grow(1.2));
+  act('صغّر', () => grow(1 / 1.2));
   act('لوّن', () => { record(page); const c = slots[S.slot].c; S.sel.items.forEach(s => s.c = c); drawInk(page); save(); say('تلوّن'); });
   act('تم', () => clearSel());
   let drag = null;
@@ -729,8 +763,15 @@ function makeSel(page, items) {
   selEl.addEventListener('pointerup', () => { if (drag) { drag = null; S.sel.items.forEach(s => { if (s.p) s.p = s.p.map(r1); }); save(); } });
   placeSel();
 }
+function scaleItem(s, f, cx, cy) {
+  const X = v => cx + (v - cx) * f, Y = v => cy + (v - cy) * f;
+  if (s.t === 'img') { s.x = r1(X(s.x)); s.y = r1(Y(s.y)); s.w = r1(s.w * f); s.h = r1(s.h * f); return; }
+  if (s.t === 'text') { s.x = r1(X(s.x)); s.y = r1(Y(s.y)); s.s = r1(s.s * f); s.bw = r1(s.bw * f); s.bh = r1(s.bh * f); return; }
+  for (let i = 0; i < s.p.length; i += 2) { s.p[i] = r1(X(s.p[i])); s.p[i + 1] = r1(Y(s.p[i + 1])); }
+  s.w = r1(s.w * f);
+}
 function move(s, dx, dy) {
-  if (s.t === 'text') { s.x += dx; s.y += dy; return; }
+  if (s.t === 'text' || s.t === 'img') { s.x += dx; s.y += dy; return; }
   for (let i = 0; i < s.p.length; i += 2) { s.p[i] += dx; s.p[i + 1] += dy; }
 }
 
@@ -800,9 +841,10 @@ pagesEl.addEventListener('pointerdown', e => {
   const pen = active();
   const w = pen.w * perPx;
   if (S.tool === 'shape') { S.cur = { k: 'shape', c: pen.c, w: r1(w), p: [r1(x), r1(y), r1(x), r1(y)], a: [x, y] }; req(i); return; }
-  if (S.tool === 'hl') { S.cur = { k: 'hl', c: pen.c, w: r1(Math.max(w, 6 * perPx)), p: [r1(x), r1(y)] }; if (hlStraight) { S.cur.line = [x, y]; S.cur.p.push(r1(x), r1(y)); } holdArm(); req(i); return; }
+  if (S.tool === 'hl') { S.cur = { k: 'hl', c: pen.c, w: r1(Math.max(w, 6 * perPx)), p: [r1(x), r1(y)] }; if (ruleStart(e, c)) { req(i); return; } if (hlStraight) { S.cur.line = [x, y]; S.cur.p.push(r1(x), r1(y)); } holdArm(); req(i); return; }
   S.cur = { k: pen.k, c: pen.c, w: r1(w), p: [r1(x), r1(y)] };
   if (e.pointerType === 'pen' && e.pressure > 0 && pen.k !== 'marker') S.cur.pr = [Math.round(e.pressure * 100) / 100];
+  if (ruleStart(e, c)) { req(i); return; }
   holdArm();
   req(i);
 });
@@ -866,6 +908,7 @@ pagesEl.addEventListener('pointermove', e => {
     const [x, y] = units(v, S.canvas);
     if (S.er) { erase(S.curPage, x, y); continue; }
     if (!S.cur) continue;
+    if (S.cur.rule) { const q = ruleProject(v.clientX, v.clientY, S.cur.rule), [ux, uy] = unitsAt(q[0], q[1], S.canvas); S.cur.p = [S.cur.p[0], S.cur.p[1], r1(ux), r1(uy)]; continue; }
     if (S.cur.a) { S.cur.p = shapePoints(shapePen.s, S.cur.a[0], S.cur.a[1], x, y).map(r1); continue; }
     if (S.cur.line) { S.cur.p = snapLine(S.cur.line[0], S.cur.line[1], x, y).map(r1); continue; }
     if (S.cur.snapped) continue;
@@ -885,11 +928,11 @@ function end(e) {
   clearTimeout(holdT);
   const s = S.cur; S.cur = null;
   if (!s) return;
-  delete s.line; delete s.snapped;
+  delete s.line; delete s.snapped; delete s.rule;
   if (s.k === 'lasso') {
     const poly = s.p;
     const picked = (ink[i] || []).filter(it => {
-      if (it.t === 'text') { const b = textBox(it); return inPoly((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, poly); }
+      if (it.t === 'text' || it.t === 'img') { const b = boxOf(it); return inPoly((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, poly); }
       let inside = 0; const n = it.p.length / 2;
       for (let j = 0; j < it.p.length; j += 2) if (inPoly(it.p[j], it.p[j + 1], poly)) inside++;
       return inside / n >= 0.5;
@@ -1135,6 +1178,7 @@ async function exportPdf() {
   closeMenus(); commitText(); saveNow();
   try {
     say('جاري تجهيز الملف…');
+    await preloadImgs();
     if (!window.PDFLib) await loadScript('pdf-lib.min.js');
     const { PDFDocument } = window.PDFLib;
     let doc;
@@ -1200,6 +1244,168 @@ if (!meta) {
       .catch(() => { $('loading').textContent = 'ما قدرت أفتح الكتاب. ممكن الملف خربان.'; });
   }
 }
+
+
+// ---------- pictures: from the gallery or the camera ----------
+function openImgMenu(anchor) {
+  closeMenus(); menu.textContent = '';
+  mk('h5', '', menu, 'حط صورة في الصفحة');
+  menuItem('من الصور', ICON.image, false, () => { closeMenus(); pickImageFile(); });
+  menuItem('صوّر بالكاميرا', ICON.image, false, () => { closeMenus(); openCamera(); });
+  showMenu(anchor);
+}
+function pickImageFile() {
+  const inp = mk('input', '', document.body); inp.type = 'file'; inp.accept = 'image/*'; inp.style.display = 'none';
+  inp.onchange = () => { const f = inp.files && inp.files[0]; inp.remove(); if (!f) return; const u = URL.createObjectURL(f), im = new Image(); im.onload = () => { addImage(im); URL.revokeObjectURL(u); }; im.onerror = () => say('ما قدرت أفتح الصورة'); im.src = u; };
+  inp.click();
+}
+function addImage(src) {
+  const sw = src.videoWidth || src.naturalWidth || src.width, sh = src.videoHeight || src.naturalHeight || src.height;
+  if (!sw || !sh) return;
+  const f = Math.min(1, 1400 / Math.max(sw, sh)), c = document.createElement('canvas');
+  c.width = Math.round(sw * f); c.height = Math.round(sh * f);
+  const cx = c.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height); cx.drawImage(src, 0, 0, c.width, c.height);
+  const data = c.toDataURL('image/jpeg', 0.85);
+  const i = currentPage(), p = pages[i], pr = p.el.getBoundingClientRect(), box = sc.getBoundingClientRect();
+  const PH = U * ratio, maxW = 640, maxH = PH * 0.6;
+  let w = maxW, h = w * c.height / c.width; if (h > maxH) { h = maxH; w = h * c.width / c.height; }
+  // put it in the middle of what you are looking at
+  const mx = ((Math.max(pr.left, box.left) + Math.min(pr.right, box.right)) / 2 - pr.left) / pr.width * U;
+  const my = ((Math.max(pr.top, box.top) + Math.min(pr.bottom, box.bottom)) / 2 - pr.top) / pr.width * U;
+  const it = { t: 'img', src: data, x: r1(Math.max(0, Math.min(U - w, mx - w / 2))), y: r1(Math.max(0, Math.min(PH - h, my - h / 2))), w: r1(w), h: r1(h) };
+  record(i); (ink[i] = ink[i] || []).push(it);
+  imgOf(data); drawInk(i); save();
+  setTool('lasso'); makeSel(i, [it]);
+  say('حرّكها بإصبعك، وكبّرها أو صغّرها من الأزرار');
+}
+let camStream = null;
+async function openCamera() {
+  const dlg = mk('div', 'cam', document.body);
+  const v = mk('video', '', dlg); v.playsInline = true; v.muted = true; v.autoplay = true;
+  const row = mk('div', 'camrow', dlg);
+  const no = mk('button', 'camb', row, 'إلغاء'), shot = mk('button', 'camshot', row), flip = mk('button', 'camb', row, 'قلب');
+  shot.setAttribute('aria-label', 'صوّر');
+  let facing = 'environment';
+  const close = () => { if (camStream) camStream.getTracks().forEach(t => t.stop()); camStream = null; dlg.remove(); };
+  const start = async () => {
+    if (camStream) camStream.getTracks().forEach(t => t.stop());
+    try {
+      camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
+      v.srcObject = camStream;
+      v.play().catch(() => { const t = mk('button', 'camb', dlg, 'اضغط هنا لتشغيل الكاميرا'); t.style.cssText = 'position:absolute;top:40%;left:50%;transform:translateX(-50%);background:#2f4fd8;border-radius:12px'; t.onclick = () => { v.play(); t.remove(); }; });
+    } catch (e) { close(); say('ما قدرت أفتح الكاميرا. اسمح للتطبيق يستخدمها'); }
+  };
+  no.onclick = close; flip.onclick = () => { facing = facing === 'environment' ? 'user' : 'environment'; start(); };
+  shot.onclick = () => { if (!v.videoWidth) return; addImage(v); close(); };
+  await start();
+}
+
+// ---------- ruler: lay it on the page and draw along its edge ----------
+let RU = LS.get('ruler', null), ruler = null, ruleL = 0;
+const RH = 72;
+function toggleRuler() {
+  if (ruler) { ruler.remove(); ruler = null; ruleB.classList.remove('on'); RU = Object.assign(RU || {}, { on: false }); LS.set('ruler', RU); return; }
+  const box = sc.getBoundingClientRect();
+  if (!RU || !RU.on) RU = { on: true, x: box.left + box.width / 2, y: box.top + box.height / 2, a: RU ? RU.a || 0 : 0 };
+  RU.on = true; LS.set('ruler', RU); buildRuler(); ruleB.classList.add('on');
+  say('اكتب جنب حافة المسطرة ويطلع الخط مستقيم');
+}
+function buildRuler() {
+  ruler = mk('div', 'ruler', document.body);
+  ruleL = Math.min(innerWidth * 0.8, 760);
+  ruler.style.width = ruleL + 'px'; ruler.style.height = RH + 'px';
+  const lab = mk('div', 'rlab', ruler);
+  const rot = mk('div', 'rrot', ruler, '⟳');
+  const place = () => {
+    RU.a = ((RU.a % 360) + 360) % 360;
+    ruler.style.transform = 'translate(' + (RU.x - ruleL / 2) + 'px,' + (RU.y - RH / 2) + 'px) rotate(' + RU.a + 'deg)';
+    const d = Math.round(RU.a > 180 ? 360 - RU.a : RU.a);
+    lab.textContent = ar(d) + '°';
+  };
+  ruler.place = place; place();
+  const pts = new Map(); let g = null;
+  const snapA = a => { for (let t = 0; t <= 360; t += 45) if (Math.abs(a - t) < 2.5) return t % 360; return a; };
+  ruler.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'pen') return;
+    e.preventDefault(); e.stopPropagation(); try { ruler.setPointerCapture(e.pointerId); } catch (x) {}
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    g = { rot: e.target === rot, x: RU.x, y: RU.y, a: RU.a, p: [...pts.values()].map(v => v.slice()) };
+  });
+  ruler.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId) || !g) return;
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    const now = [...pts.values()];
+    if (g.rot) { RU.a = snapA(Math.atan2(e.clientY - RU.y, e.clientX - RU.x) * 180 / Math.PI); }
+    else if (now.length >= 2 && g.p.length >= 2) {
+      const a0 = Math.atan2(g.p[1][1] - g.p[0][1], g.p[1][0] - g.p[0][0]), a1 = Math.atan2(now[1][1] - now[0][1], now[1][0] - now[0][0]);
+      RU.a = snapA(((g.a + (a1 - a0) * 180 / Math.PI) % 360 + 360) % 360);
+      RU.x = g.x + (now[0][0] + now[1][0] - g.p[0][0] - g.p[1][0]) / 2; RU.y = g.y + (now[0][1] + now[1][1] - g.p[0][1] - g.p[1][1]) / 2;
+    } else { RU.x = g.x + now[0][0] - g.p[0][0]; RU.y = g.y + now[0][1] - g.p[0][1]; }
+    place();
+  });
+  const up = e => { pts.delete(e.pointerId); g = pts.size ? { rot: false, x: RU.x, y: RU.y, a: RU.a, p: [...pts.values()].map(v => v.slice()) } : null; LS.set('ruler', RU); };
+  ruler.addEventListener('pointerup', up); ruler.addEventListener('pointercancel', up);
+}
+if (RU && RU.on) setTimeout(() => { buildRuler(); ruleB.classList.add('on'); }, 0);
+// which long edge of the ruler is the pen next to? returns that edge's line
+function ruleEdge(cx, cy) {
+  if (!ruler || !RU) return null;
+  const a = RU.a * Math.PI / 180, ux = Math.cos(a), uy = Math.sin(a), nx = -uy, ny = ux;
+  const dx = cx - RU.x, dy = cy - RU.y, along = dx * ux + dy * uy, across = dx * nx + dy * ny;
+  if (Math.abs(along) > ruleL / 2 + 30) return null;
+  for (const side of [-1, 1]) { const off = side * RH / 2; if (Math.abs(across - off) < 26) return { ox: RU.x + nx * off, oy: RU.y + ny * off, ux, uy }; }
+  return null;
+}
+function ruleProject(cx, cy, L) { const t = (cx - L.ox) * L.ux + (cy - L.oy) * L.uy; return [L.ox + L.ux * t, L.oy + L.uy * t]; }
+function ruleStart(e, c) {
+  const L = ruleEdge(e.clientX, e.clientY); if (!L) return false;
+  const q = ruleProject(e.clientX, e.clientY, L), [ux, uy] = unitsAt(q[0], q[1], c);
+  S.cur.rule = L; S.cur.p = [r1(ux), r1(uy), r1(ux), r1(uy)]; delete S.cur.pr;
+  return true;
+}
+
+// ---------- study timer: study, then a short break, again and again ----------
+let TM = LS.get('timer', null), tmEl = null, tmTick = 0;
+function beep(n) {
+  try {
+    const A = new (window.AudioContext || window.webkitAudioContext)();
+    for (let j = 0; j < n; j++) { const o = A.createOscillator(), g = A.createGain(); o.frequency.value = 880; o.connect(g); g.connect(A.destination); const t = A.currentTime + j * 0.35; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28); o.start(t); o.stop(t + 0.3); }
+    setTimeout(() => A.close(), n * 400 + 200);
+  } catch (e) {}
+  if (navigator.vibrate) try { navigator.vibrate([200, 120, 200]); } catch (e) {}
+}
+function startTimer(study, rest) { TM = { mode: 'study', study, rest, end: Date.now() + study * 60000, round: 1 }; LS.set('timer', TM); runTimer(); say('بدأت المذاكرة 📚 ' + ar(study) + ' دقيقة'); }
+function stopTimer() { TM = null; LS.set('timer', null); clearInterval(tmTick); if (tmEl) { tmEl.remove(); tmEl = null; } timerBtn.classList.remove('on'); }
+function runTimer() {
+  if (!TM) return;
+  if (!tmEl) { tmEl = mk('button', 'timer', document.body); tmEl.type = 'button'; tmEl.onclick = () => openTimerMenu(tmEl); }
+  timerBtn.classList.add('on');
+  const tick = () => {
+    if (!TM) return;
+    let left = TM.end - Date.now();
+    if (left <= 0) {
+      beep(3);
+      if (TM.mode === 'study') { TM.mode = 'rest'; TM.end = Date.now() + TM.rest * 60000; big('خلّصت جولة ' + ar(TM.round) + ' 👏 خذ راحة ' + ar(TM.rest) + ' دقايق ☕'); }
+      else { TM.mode = 'study'; TM.round++; TM.end = Date.now() + TM.study * 60000; big('يلا نرجع نذاكر 💪 جولة ' + ar(TM.round)); }
+      LS.set('timer', TM); left = TM.end - Date.now();
+    }
+    const m = Math.floor(left / 60000), sc2 = Math.floor(left / 1000) % 60;
+    tmEl.textContent = (TM.mode === 'study' ? '📚 مذاكرة ' : '☕ راحة ') + ar(m) + ':' + ar(String(sc2).padStart(2, '0'));
+    tmEl.classList.toggle('rest', TM.mode === 'rest');
+  };
+  clearInterval(tmTick); tmTick = setInterval(tick, 1000); tick();
+}
+function big(t) { const b = mk('div', 'bigmsg', document.body, t); setTimeout(() => b.classList.add('show'), 10); setTimeout(() => { b.classList.remove('show'); setTimeout(() => b.remove(), 400); }, 4500); }
+function openTimerMenu(anchor) {
+  closeMenus(); menu.textContent = '';
+  mk('h5', '', menu, 'مؤقت المذاكرة');
+  menuItem('٢٥ دقيقة مذاكرة + ٥ راحة', ICON.clock, TM && TM.study === 25, () => { closeMenus(); startTimer(25, 5); });
+  menuItem('٤٥ دقيقة مذاكرة + ١٠ راحة', ICON.clock, TM && TM.study === 45, () => { closeMenus(); startTimer(45, 10); });
+  menuItem('١٥ دقيقة مذاكرة + ٣ راحة', ICON.clock, TM && TM.study === 15, () => { closeMenus(); startTimer(15, 3); });
+  if (TM) menuItem('وقّف المؤقت', null, false, () => { closeMenus(); stopTimer(); say('وقف المؤقت'); });
+  showMenu(anchor.closest && anchor.closest('.tabs') ? anchor : timerBtn);
+}
+if (TM) runTimer();
 
 // ---------- what the AI helper (ai.js) can see ----------
 async function pageImage(i, w, crop) {

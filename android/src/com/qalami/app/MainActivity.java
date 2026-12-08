@@ -204,6 +204,19 @@ public class MainActivity extends Activity {
                 progress.setVisibility(p >= 100 ? View.INVISIBLE : View.VISIBLE);
             }
 
+            // the notebook's camera (to put a photo of the board in your notes)
+            @Override
+            public void onPermissionRequest(android.webkit.PermissionRequest r) {
+                runOnUiThread(() -> {
+                    boolean cam = false;
+                    for (String x : r.getResources()) if (android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(x)) cam = true;
+                    if (!cam || !String.valueOf(r.getOrigin()).startsWith("https://qalami.app")) { r.deny(); return; }
+                    if (checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        r.grant(new String[]{ android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE });
+                    } else { camReq = r; requestPermissions(new String[]{ android.Manifest.permission.CAMERA }, 77); }
+                });
+            }
+
             @Override
             public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params) {
                 if (fileCb != null) fileCb.onReceiveValue(null);
@@ -445,6 +458,17 @@ public class MainActivity extends Activity {
         web.saveState(out);
     }
 
+    private android.webkit.PermissionRequest camReq;
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(code, perms, res);
+        if (code == 77 && camReq != null) {
+            if (res.length > 0 && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) camReq.grant(new String[]{ android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE });
+            else camReq.deny();
+            camReq = null;
+        }
+    }
+
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         if (req == PICK && fileCb != null) {
@@ -584,7 +608,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public String createNotebook(String title, String paper) {
             if (!onApp) return "";
-            String p = paper.matches("lined|grid|blank|dots") ? paper : "lined";
+            String p = paper.matches("lined|grid|math|blank|dots") ? paper : "lined";
             return lib.add("notebook", title.trim().isEmpty() ? "دفتر جديد" : title.trim(), p);
         }
 

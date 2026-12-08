@@ -75,12 +75,13 @@ h2 span{flex:1}
 .colors{display:flex;gap:10px;flex-wrap:wrap}
 .colors button{all:unset;width:38px;height:38px;border-radius:50%;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)}
 .colors button.on{box-shadow:0 0 0 3px var(--surface),0 0 0 5px var(--ink)}
-.papers{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.papers{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
 .papers button{all:unset;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--soft);cursor:pointer}
 .papers i{width:100%;aspect-ratio:3/4;border-radius:8px;background:#fff;border:2px solid var(--line)}
 .papers .on{color:var(--accent)}.papers .on i{border-color:var(--accent)}
 .p-lined i{background:repeating-linear-gradient(#fff 0 9px,#c9d7f0 9px 10px)}
 .p-grid i{background:linear-gradient(90deg,#dbe4f5 1px,transparent 1px) 0 0/10px 10px,linear-gradient(#dbe4f5 1px,#fff 1px) 0 0/10px 10px}
+.p-math i{background:linear-gradient(90deg,#b3c2e0 1px,transparent 1px) 0 0/20px 20px,linear-gradient(#b3c2e0 1px,transparent 1px) 0 0/20px 20px,linear-gradient(90deg,#e3e9f6 1px,transparent 1px) 0 0/4px 4px,linear-gradient(#e3e9f6 1px,#fff 1px) 0 0/4px 4px}
 .p-dots i{background:radial-gradient(#b3c2e0 1.2px,#fff 1.6px) 0 0/10px 10px}
 .row{display:flex;gap:10px;margin-top:22px}
 .btn{all:unset;box-sizing:border-box;flex:1;height:50px;border-radius:14px;background:var(--accent);color:#fff;font-weight:700;display:grid;place-items:center;cursor:pointer}
@@ -152,6 +153,7 @@ h2 span{flex:1}
  <div class="papers" id="papers">
   <button type="button" class="p-lined on" data-p="lined"><i></i>مسطّر</button>
   <button type="button" class="p-grid" data-p="grid"><i></i>مربعات</button>
+  <button type="button" class="p-math" data-p="math"><i></i>رياضيات</button>
   <button type="button" class="p-dots" data-p="dots"><i></i>نقاط</button>
   <button type="button" class="p-blank" data-p="blank"><i></i>سادة</button>
  </div>

@@ -155,6 +155,18 @@ const css = `
 .aip .set button.on{background:#7c3aed;color:#fff}
 .aip .set small{color:var(--soft);line-height:1.6}
 .aip .bar2{height:8px;background:var(--chip);border-radius:6px;overflow:hidden}.aip .bar2 i{display:block;height:100%;width:0;background:#7c3aed;transition:width .3s}
+.aip .crow{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.aip .cbtn{all:unset;cursor:pointer;padding:8px 14px;border-radius:10px;background:#7c3aed;color:#fff;font-weight:700;font-size:14px}
+.aip .cbtn.s{background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.aip .m.deck{width:94%}
+.aip .dhead{font-size:13px;color:var(--soft);margin-bottom:6px}
+.aip .fcard{position:relative;height:200px;perspective:900px;cursor:pointer}
+.aip .fcard .face{position:absolute;inset:0;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:14px;box-sizing:border-box;backface-visibility:hidden;-webkit-backface-visibility:hidden;transition:transform .45s;font-size:17px;overflow:auto}
+.aip .fcard .f{background:var(--surface);box-shadow:0 2px 10px rgba(16,24,64,.12),inset 0 0 0 2px #ddd6fe}
+.aip .fcard .b{background:#7c3aed;color:#fff;transform:rotateY(180deg)}
+.aip .fcard.flip .f{transform:rotateY(-180deg)}.aip .fcard.flip .b{transform:rotateY(0)}
+.aip .fcard small{color:var(--soft);font-size:12px;margin-top:10px}
+.aip .fcard.end{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:var(--surface);border-radius:14px;height:150px;font-size:16px}
 @media (max-width:700px){.aip{width:100vw;top:50px}}
 `;
 const st = el('style', '', document.head); st.textContent = css;
@@ -339,7 +351,7 @@ async function ask(prompt, o = {}) {
     if (o.shot) turn.imgs.push(o.shot);
     if (o.extraText) turn.text += '\n\nنص الجزء المحدد من الكتاب:\n' + o.extraText;
     hist.push(turn);
-    const paint = t => { a.innerHTML = md(t); log.scrollTop = log.scrollHeight; };
+    const paint = t => { a.innerHTML = md(o.quiet && !/^⏳/.test(t) ? o.quiet : t); log.scrollTop = log.scrollHeight; };
     let reply;
     if (eng === 'gemini') {
       const contents = hist.map(h => ({ role: h.role, parts: [
@@ -359,6 +371,7 @@ async function ask(prompt, o = {}) {
       reply = await local(msgs, paint, ctl.signal);
     }
     if (!reply.trim()) reply = 'ما طلع جواب. جرب تسأل بطريقة ثانية.';
+    if (o.onDone) { hist.push({ role: 'model', text: reply }); o.onDone(reply, a); return; }
     paint(reply);
     hist.push({ role: 'model', text: reply });
     const pg = hist[0].pages; if (pg && pg.length) el('div', 'src', a, (eng === 'gemini' ? 'Gemini' : 'بدون نت') + ' · من صفحات الكتاب ' + pg.map(i => ar(i + 1)).join('، '));
@@ -377,6 +390,7 @@ const ACT = [
   ['ارسم توضيح', '', () => ask('ارسم رسمة توضيحية (SVG) تشرح أهم فكرة في هذا الدرس، مع شرح قصير تحتها. خل الرسمة مطابقة لما في الكتاب.', { show: 'ارسم توضيح للدرس', fresh: true, vision: false })],
   ['راجع تظليلي 🖍️', 'pri', () => reviewHl()],
   ['لخّص', '', () => ask('لخّص لي الدرس في نقاط قصيرة للمراجعة قبل الاختبار، مع أهم القوانين/التعريفات.', { show: 'لخّص الدرس', fresh: true })],
+  ['بطاقات حفظ 🗂️', '', () => cardsMenu()],
   ['اختبرني', '', () => ask('اختبرني في هذا الدرس من الكتاب: اسألني ٥ أسئلة متنوعة (اختيار من متعدد، صح وخطأ، مسألة قصيرة) سؤال واحد كل مرة فقط. انتظر جوابي، صححه مع تعليل قصير من الدرس، ثم السؤال اللي بعده. في النهاية أعطني درجتي من ٥ ونصيحة. ابدأ بالسؤال الأول الآن.', { show: 'اختبرني', fresh: true })]
 ];
 for (const [t, c, f] of ACT) { const b = el('button', c, chips, t); b.onclick = f; }
@@ -399,6 +413,51 @@ async function reviewHl() {
   const hs = N().highlights();
   if (!hs.length) { bubble('u', 'راجع تظليلي'); bubble('a', 'ما لقيت شي مظلّل في هذا الملف. ظلّل الأشياء المهمة بالهايلايتر 🖍️ وبعدين اضغط هنا.'); return; }
   ask('هذي الأجزاء اللي ظلّلتها لأنها مهمة. سو لي **ملخص مراجعة** منها بس: رتّبه حسب الصفحات، ووضّح كل جزء بجملة بسيطة على طريقة الكتاب، واذكر رقم الصفحة. لا تضيف شي مو في اللي ظلّلته. وفي النهاية قل: «إذا تبي أختبرك فيها اكتب: اختبرني».', { show: 'راجع تظليلي (' + ar(hs.length) + ')', fresh: true, custom: highlighted });
+}
+// ---------- flashcards: question on the front, answer on the back ----------
+const deckKey = () => 'deck:' + (new URLSearchParams(location.search).get('id') || '');
+function cardsMenu() {
+  const old = LS.get(deckKey(), null);
+  if (!old || !old.cards || !old.cards.length) return makeCards();
+  bubble('u', 'بطاقات حفظ');
+  const b = bubble('a', 'عندك بطاقات من قبل (' + ar(old.cards.length) + ' بطاقة' + (old.title ? ' — ' + old.title : '') + ').');
+  const row = el('div', 'crow', b);
+  el('button', 'cbtn', row, 'افتح بطاقاتي').onclick = () => showDeck(old);
+  el('button', 'cbtn s', row, 'سوّ بطاقات جديدة من الدرس').onclick = () => makeCards();
+}
+function makeCards() {
+  ask('سوّ لي من ٨ إلى ١٢ بطاقة حفظ من هذا الدرس في الكتاب: التعريفات، القوانين، المفاهيم المهمة، وأسئلة قصيرة. كل بطاقة: سؤال قصير في الوجه، وجواب قصير واضح في الظهر على طريقة الكتاب. اكتب **فقط** JSON بهذا الشكل بدون أي كلام ثاني:\n{"title":"اسم الدرس","cards":[{"q":"...","a":"..."}]}',
+    { show: 'سوّ لي بطاقات حفظ', fresh: true, quiet: '🗂️ أسوي بطاقاتك من الدرس…', onDone: (reply, a) => {
+      let deck = null;
+      try { const t = reply.replace(/```(json)?/g, ''); deck = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); } catch (e) {}
+      if (!deck || !Array.isArray(deck.cards) || !deck.cards.length) { a.classList.add('e'); a.textContent = 'ما ضبطت البطاقات هالمرة. جرب مرة ثانية.'; return; }
+      deck.cards = deck.cards.filter(c => c && c.q && c.a).slice(0, 15);
+      LS.set(deckKey(), deck); a.remove(); showDeck(deck);
+    } });
+}
+function showDeck(deck) {
+  const b = bubble('a', ''); b.classList.add('deck');
+  let queue = deck.cards.map((c, i) => i), first = new Set(), seen = new Set(), done = 0;
+  const head = el('div', 'dhead', b), card = el('div', 'fcard', b), row = el('div', 'crow', b);
+  const no = el('button', 'cbtn s', row, 'ما عرفتها ↺'), yes = el('button', 'cbtn', row, 'عرفتها ✓');
+  const show = () => {
+    if (!queue.length) {
+      card.className = 'fcard end'; card.innerHTML = '';
+      el('b', '', card, 'خلصت البطاقات 🎉');
+      el('div', '', card, 'عرفت ' + ar(first.size) + ' من ' + ar(deck.cards.length) + ' من أول مرة.');
+      row.textContent = ''; el('button', 'cbtn', row, 'عيدها').onclick = () => { b.remove(); showDeck(deck); };
+      head.textContent = deck.title || ''; return;
+    }
+    const c = deck.cards[queue[0]];
+    head.textContent = (deck.title ? deck.title + ' · ' : '') + ar(done + 1) + ' / ' + ar(deck.cards.length);
+    card.className = 'fcard'; card.innerHTML = '';
+    const fr = el('div', 'face f', card), bk = el('div', 'face b', card);
+    fr.innerHTML = md(c.q); el('small', '', fr, 'اضغط عشان تشوف الجواب'); bk.innerHTML = md(c.a);
+  };
+  card.onclick = () => card.classList.toggle('flip');
+  yes.onclick = () => { const k = queue.shift(); if (!seen.has(k)) first.add(k); seen.add(k); done++; show(); };
+  no.onclick = () => { const k = queue.shift(); seen.add(k); queue.push(k); show(); };
+  show(); log.scrollTop = log.scrollHeight;
 }
 async function pick(kind, prompt, vision) {
   const narrow = innerWidth <= 900; if (narrow) P.classList.remove('on');
