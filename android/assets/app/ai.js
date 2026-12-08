@@ -167,6 +167,10 @@ const css = `
 .aip .fcard.flip .f{transform:rotateY(-180deg)}.aip .fcard.flip .b{transform:rotateY(0)}
 .aip .fcard small{color:var(--soft);font-size:12px;margin-top:10px}
 .aip .fcard.end{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:var(--surface);border-radius:14px;height:150px;font-size:16px}
+.aip footer button.mic{background:var(--chip);color:var(--ink);width:44px;padding:0;display:grid;place-items:center}
+.aip footer button.mic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.aip footer button.mic.on{background:#dc2626;color:#fff;animation:micp 1.2s infinite}
+@keyframes micp{50%{box-shadow:0 0 0 6px rgba(220,38,38,.25)}}
 @media (max-width:700px){.aip{width:100vw;top:50px}}
 `;
 const st = el('style', '', document.head); st.textContent = css;
@@ -186,6 +190,7 @@ const chips = el('div', 'chips', P);
 const log = el('div', 'log', P);
 const ft = el('footer', '', P);
 const ta = el('textarea', '', ft); ta.rows = 1; ta.placeholder = 'اسأل عن الدرس…';
+const micB = el('button', 'mic', ft); micB.title = 'اسأل بصوتك'; micB.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>';
 const send = el('button', '', ft, 'أرسل');
 
 let open = false;
@@ -294,7 +299,7 @@ function mdText(t) {
 }
 function bubble(cls, text, img) {
   const b = el('div', 'm ' + cls, log);
-  if (cls === 'a') b.innerHTML = md(text); else b.textContent = text;
+  if (cls === 'a' || cls === 'a e') b.innerHTML = md(text); else b.textContent = text;
   if (img) { const i = el('img', 'shot', b); i.src = 'data:image/jpeg;base64,' + img; }
   log.scrollTop = log.scrollHeight; return b;
 }
@@ -310,6 +315,51 @@ let hist = [];   // [{role:'user'|'model', text, imgs:[b64], ctx:string}]
 let busy = false;
 function stop() { if (ctl) ctl.abort(); }
 function setBusy(v) { busy = v; send.textContent = v ? 'وقف' : 'أرسل'; send.classList.toggle('stop', v); }
+// ---------- ask with your voice: tap the mic, talk, tap again ----------
+let vrec = null;
+micB.onclick = () => vrec ? voiceStop() : voiceStart();
+async function voiceStart() {
+  if (busy) return;
+  if (!key()) { bubble('a e', 'السؤال بالصوت يحتاج **Gemini**. حط المفتاح من ⚙.'); showSet(true); return; }
+  if (!navigator.onLine) { bubble('a e', 'السؤال بالصوت يحتاج نت.'); return; }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } }); }
+  catch (e) { bubble('a e', 'ما قدرت أفتح المايك. اسمح للتطبيق يستخدمه.'); return; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  let ac; try { ac = new AC({ sampleRate: 16000 }); } catch (e) { ac = new AC(); }
+  const src = ac.createMediaStreamSource(stream), proc = ac.createScriptProcessor(4096, 1, 1), bufs = [];
+  proc.onaudioprocess = e => { bufs.push(new Float32Array(e.inputBuffer.getChannelData(0))); };
+  src.connect(proc); proc.connect(ac.destination);
+  vrec = { stream, ac, src, proc, bufs, t0: Date.now() };
+  micB.classList.add('on'); ta.value = ''; ta.placeholder = '🎤 أسمعك… اضغط المايك لما تخلص';
+  vrec.tick = setInterval(() => { const t = Math.floor((Date.now() - vrec.t0) / 1000); ta.placeholder = '🎤 أسمعك… ' + ar(t) + ' ث — اضغط المايك لما تخلص'; if (t >= 60) voiceStop(); }, 500);
+}
+function wav(bufs, rate) {
+  let n = 0; for (const b of bufs) n += b.length;
+  const out = new DataView(new ArrayBuffer(44 + n * 2)), str = (o, t) => { for (let i = 0; i < t.length; i++) out.setUint8(o + i, t.charCodeAt(i)); };
+  str(0, 'RIFF'); out.setUint32(4, 36 + n * 2, true); str(8, 'WAVE'); str(12, 'fmt '); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 1, true);
+  out.setUint32(24, rate, true); out.setUint32(28, rate * 2, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true); str(36, 'data'); out.setUint32(40, n * 2, true);
+  let o = 44; for (const b of bufs) for (let i = 0; i < b.length; i++, o += 2) { const v = Math.max(-1, Math.min(1, b[i])); out.setInt16(o, v < 0 ? v * 0x8000 : v * 0x7fff, true); }
+  let bin = ''; const u = new Uint8Array(out.buffer); for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+async function voiceStop() {
+  const v = vrec; if (!v) return; vrec = null;
+  clearInterval(v.tick); micB.classList.remove('on'); ta.placeholder = 'اسأل عن الدرس…';
+  try { v.proc.disconnect(); v.src.disconnect(); } catch (e) {}
+  v.stream.getTracks().forEach(t => t.stop());
+  const rate = v.ac.sampleRate; try { v.ac.close(); } catch (e) {}
+  if (Date.now() - v.t0 < 700 || !v.bufs.length) return;
+  ta.placeholder = '⏳ أكتب اللي قلته…'; micB.disabled = true;
+  let text = '';
+  try {
+    const sys = 'You transcribe a student\'s spoken question exactly as said. Output only the words, in the language spoken (usually Arabic, Saudi dialect). No answer, no quotes, no notes. If nothing clear was said, output nothing.';
+    text = (await gemini([{ role: 'user', parts: [{ inline_data: { mime_type: 'audio/wav', data: wav(v.bufs, rate) } }, { text: 'اكتب اللي قاله الطالب بالضبط.' }] }], sys, () => {}, new AbortController().signal)).trim();
+  } catch (e) { bubble('a e', e.message === 'BUSY' ? 'Gemini مزحوم الحين، جرب بعد شوي.' : (e.message || 'ما قدرت أسمعك')); }
+  micB.disabled = false; ta.placeholder = 'اسأل عن الدرس…';
+  if (!text) { if (!log.lastChild || !log.lastChild.classList.contains('e')) bubble('a', 'ما سمعتك زين 🎤 جرب مرة ثانية وقرّب الجهاز.'); return; }
+  ask(text, { show: '🎤 ' + text });
+}
 send.onclick = () => { if (busy) return stop(); const t = ta.value.trim(); if (!t) return; ta.value = ''; ask(t, { show: t }); };
 ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send.onclick(); } });
 ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(120, ta.scrollHeight) + 'px'; });
