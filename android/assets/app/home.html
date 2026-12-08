@@ -92,6 +92,16 @@ h2 span{flex:1}
 .menu button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:12px;width:100%;height:56px;padding:0 14px;border-radius:12px;cursor:pointer;font-weight:600}
 .menu button:active{background:var(--chip)}
 .menu small{display:block;font-weight:400;color:var(--soft);font-size:12px;line-height:1.2}
+.hwadd{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 4px}
+.hwadd input{flex:1;min-width:160px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:0 12px;font:15px var(--font)}
+.hwadd input[type=date]{flex:none;min-width:150px}
+#hwList{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.hw{display:flex;align-items:center;gap:12px;background:var(--surface);border-radius:14px;padding:12px 14px;box-shadow:0 1px 3px rgba(16,24,64,.08)}
+.hw .chk{all:unset;width:26px;height:26px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--accent);cursor:pointer;flex:none;display:grid;place-items:center;color:#fff}
+.hw.done .chk{background:var(--accent)}.hw.done .chk::after{content:'✓';font-weight:700}
+.hw .hwt{flex:1;display:flex;flex-direction:column;gap:3px}.hw b{font-size:16px}.hw.done b{text-decoration:line-through;color:var(--soft)}
+.hw .due{font-size:13px;color:var(--soft)}.hw .due.late{color:#dc2626;font-weight:700}.hw .due.today{color:#ea580c;font-weight:700}.hw .due.soon{color:var(--accent);font-weight:700}
+.hw .del{all:unset;cursor:pointer;color:var(--soft);width:32px;height:32px;display:grid;place-items:center;border-radius:8px}
 @media (max-width:760px){
  .app{grid-template-columns:1fr}
  .side{position:sticky;height:auto;flex-direction:row;padding:10px;z-index:5;overflow-x:auto;border-left:0;border-bottom:1px solid var(--line)}
@@ -109,6 +119,7 @@ h2 span{flex:1}
  <button class="nav" data-f="notebook"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h12v18H6zM9 3v18M12 8h4"/></svg>الدفاتر<em id="nNb"></em></button>
  <button class="nav" data-f="pdf"><svg class="i" viewBox="0 0 24 24"><path d="M4 5c3-1.5 5.5-1.5 8 0 2.5-1.5 5-1.5 8 0v14c-3-1.5-5.5-1.5-8 0-2.5-1.5-5-1.5-8 0zM12 5v14"/></svg>الكتب<em id="nPdf"></em></button>
  <button class="nav" data-f="sites"><svg class="i" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18zM3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9S9.5 5.5 12 3z"/></svg>المواقع</button>
+ <button class="nav" data-f="hw"><svg class="i" viewBox="0 0 24 24"><path d="M9 5h10M9 12h10M9 19h10M4 5l1 1 2-2M4 12l1 1 2-2M4 19l1 1 2-2"/></svg>واجباتي<em id="nHw"></em></button>
  <button class="nav" data-f="mac"><svg class="i" viewBox="0 0 24 24"><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></svg>شاشة الماك</button>
  <div class="grow"></div>
  <button class="nav" id="themeB"><svg class="i" viewBox="0 0 24 24"><path id="themeP" d=""/></svg><span id="themeT"></span></button>
@@ -130,6 +141,16 @@ h2 span{flex:1}
   <h2><span>مواقعي المحفوظة</span></h2>
   <div class="tiles" id="sites"></div>
   <p class="sub" style="margin-top:16px">افتح أي موقع واضغط النجمة فوق عشان ينحفظ هنا. الكتب اللي تنزّلها من مدرستي تروح لملاحظاتي على طول.</p>
+ </div>
+ <div id="viewHw" class="hide sec">
+  <h2><span>واجباتي</span></h2>
+  <form class="hwadd" id="hwForm">
+   <input id="hwT" type="text" placeholder="وش الواجب؟ مثلاً: رياضيات تمارين ص ٥٥" autocomplete="off">
+   <input id="hwD" type="date">
+   <button class="add" type="submit">أضف</button>
+  </form>
+  <p class="sub">بذكّرك بإشعار الساعة ٧ مساءً قبل موعد التسليم بيوم.</p>
+  <div id="hwList"></div>
  </div>
  <div id="viewMac" class="hide sec">
   <div class="mac" id="mac"><svg class="i" viewBox="0 0 24 24"><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></svg><div><h3>شاشة الماك</h3><p>تحكّم بالماك باللمس واكتب فوق شاشته بالقلم.</p></div></div>
@@ -230,8 +251,8 @@ $('lib').addEventListener('click',e=>{
 $('sortB').onclick=()=>{sortBy=sortBy==='title'?'opened':'title';localStorage.setItem('qalami:sort',sortBy);render()};
 document.querySelectorAll('.nav[data-f]').forEach(b=>b.onclick=()=>{
  document.querySelectorAll('.nav[data-f]').forEach(x=>x.classList.toggle('on',x===b));
- const f=b.dataset.f;$('viewLib').classList.toggle('hide',f==='sites'||f==='mac');$('viewSites').classList.toggle('hide',f!=='sites');$('viewMac').classList.toggle('hide',f!=='mac');
- if(f!=='sites'&&f!=='mac'){filter=f;render()}
+ const f=b.dataset.f;$('viewLib').classList.toggle('hide',f==='sites'||f==='mac'||f==='hw');$('viewSites').classList.toggle('hide',f!=='sites');$('viewMac').classList.toggle('hide',f!=='mac');$('viewHw').classList.toggle('hide',f!=='hw');if(f==='hw')renderHw();
+ if(f!=='sites'&&f!=='mac'&&f!=='hw'){filter=f;render()}
 });
 $('q').addEventListener('input',render);
 $('q').addEventListener('keydown',e=>{if(e.key==='Enter'){const v=$('q').value.trim();if(v&&!items.some(x=>String(x.title).toLowerCase().includes(v.toLowerCase())))Q.open(v)}});
@@ -255,6 +276,46 @@ $('itSave').onclick=()=>{Q.rename(cur.id,$('itName').value);if(itCol)try{Q.setPr
 $('itDel').onclick=()=>{if(Date.now()-arm<3000){Q.remove(cur.id);localStorage.removeItem('qalami:thumb:'+cur.id);$('itemSheet').classList.remove('on');render();return}
  arm=Date.now();$('itDel').className='btn danger';$('itDel').textContent='متأكد؟'};
 let sites=[];
+// ---------- homework list, with a reminder the evening before ----------
+const HW_KEY='qalami:hw';
+const hwLoad=()=>{try{return JSON.parse(localStorage.getItem(HW_KEY))||[]}catch(e){return[]}};
+const hwSave=l=>{localStorage.setItem(HW_KEY,JSON.stringify(l));hwCount()};
+const dayStart=d=>{const x=new Date(d);x.setHours(0,0,0,0);return x};
+function dueText(due){
+ if(!due)return['بدون موعد',''];
+ const n=Math.round((dayStart(due+'T00:00')-dayStart(new Date()))/864e5);
+ if(n<0)return['متأخر '+arN(-n)+' يوم','late'];if(n===0)return['اليوم','today'];if(n===1)return['بكرة','soon'];
+ const d=new Date(due+'T00:00');return[['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'][d.getDay()]+' · بعد '+arN(n)+' أيام',''];
+}
+const arN=n=>String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
+function hwRemind(it){
+ try{Q.unremind('hw-'+it.id)}catch(e){}
+ if(it.done||!it.due)return;
+ const d=new Date(it.due+'T00:00');let when=new Date(d);when.setDate(when.getDate()-1);when.setHours(19,0,0,0);
+ if(when<new Date()){when=new Date(d);when.setHours(6,45,0,0)}
+ if(when<new Date())return;
+ try{Q.remind('hw-'+it.id,when.getTime(),'📚 عندك واجب '+(when.getDate()===d.getDate()?'اليوم':'بكرة'),it.t)}catch(e){}
+}
+function hwCount(){const n=hwLoad().filter(x=>!x.done).length;$('nHw').textContent=n?arN(n):''}
+function renderHw(){
+ const l=hwLoad().sort((a,b)=>(a.done-b.done)||String(a.due||'9').localeCompare(String(b.due||'9')));
+ const box=$('hwList');box.textContent='';
+ if(!l.length){box.innerHTML='<p class="empty">ما عندك واجبات. اكتب الواجب وموعده فوق ✍️</p>';return}
+ for(const it of l){
+  const r=document.createElement('div');r.className='hw'+(it.done?' done':'');
+  const [dt,cls]=dueText(it.due);
+  r.innerHTML='<button class="chk" aria-label="خلصته"></button><div class="hwt"><b></b><span class="due '+cls+'">'+dt+'</span></div><button class="del" aria-label="احذف">✕</button>';
+  r.querySelector('b').textContent=it.t;
+  r.querySelector('.chk').onclick=()=>{const L=hwLoad(),x=L.find(y=>y.id===it.id);x.done=!x.done;hwSave(L);hwRemind(x);renderHw()};
+  r.querySelector('.del').onclick=()=>{hwSave(hwLoad().filter(y=>y.id!==it.id));try{Q.unremind('hw-'+it.id)}catch(e){}renderHw()};
+  box.appendChild(r);
+ }
+}
+$('hwForm').onsubmit=e=>{e.preventDefault();const t=$('hwT').value.trim();if(!t)return;
+ const it={id:Date.now().toString(36),t,due:$('hwD').value||'',done:false};const L=hwLoad();L.push(it);hwSave(L);hwRemind(it);
+ $('hwT').value='';renderHw()};
+(()=>{const d=new Date();d.setDate(d.getDate()+1);$('hwD').value=d.toISOString().slice(0,10)})();
+hwCount();
 function renderSites(){try{sites=JSON.parse(Q.bookmarks())}catch(e){sites=[]}
  $('sites').innerHTML=sites.length?sites.map((b,i)=>{let host='';try{host=new URL(b.url).hostname.replace(/^www\./,'')}catch(e){}return '<div class="tile" data-i="'+i+'"><span class="ic">'+esc((host[0]||'•').toUpperCase())+'</span><div><b>'+esc(b.title||host)+'</b><small>'+esc(host)+'</small></div><button class="more" data-d="'+i+'" aria-label="حذف"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'}).join(''):'<p class="sub">ما حفظت مواقع للحين.</p>'}
 $('sites').addEventListener('click',e=>{const d=e.target.closest('[data-d]');if(d){Q.removeBookmark(sites[d.dataset.d].url);renderSites();return}const a=e.target.closest('[data-i]');if(a)Q.open(sites[a.dataset.i].url)});

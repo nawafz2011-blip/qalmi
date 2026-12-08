@@ -471,4 +471,11 @@ async function pick(kind, prompt, vision) {
 }
 
 hello(); paintEng();
-window.QAI = { toggle, ask, engine, lesson };
+// read handwriting from a picture (used by «حوّل لكتابة» in the notes)
+async function transcribe(b64) {
+  if (!key()) throw new Error('تحويل الخط يحتاج Gemini. حط المفتاح من المساعد ✨ ← ⚙');
+  if (!navigator.onLine) throw new Error('تحويل الخط يحتاج نت');
+  const sys = 'You transcribe handwriting exactly. Output only the text written in the image, nothing else: no quotes, no explanations. Keep the original language (Arabic or English), line breaks, numbers and math symbols (use × ÷ = + − / and ² ³). If a word is unclear, write your best guess.';
+  return await gemini([{ role: 'user', parts: [{ inline_data: { mime_type: 'image/jpeg', data: b64 } }, { text: 'اكتب النص المكتوب بخط اليد في الصورة بالضبط.' }] }], sys, () => {}, new AbortController().signal);
+}
+window.QAI = { toggle, ask, engine, lesson, transcribe };

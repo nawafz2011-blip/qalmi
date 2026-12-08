@@ -102,6 +102,7 @@ public class MainActivity extends Activity {
         toolJs = readAsset("app/kit.js") + "\n" + readAsset("qalami.js");
         updater = new Updater(this);
         if (saved == null) updater.check(false);
+        Reminder.rearm(this);
         getWindow().setStatusBarColor(0xFF1D3FBF);
 
         LinearLayout root = new LinearLayout(this);
@@ -208,12 +209,16 @@ public class MainActivity extends Activity {
             @Override
             public void onPermissionRequest(android.webkit.PermissionRequest r) {
                 runOnUiThread(() -> {
-                    boolean cam = false;
-                    for (String x : r.getResources()) if (android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(x)) cam = true;
-                    if (!cam || !String.valueOf(r.getOrigin()).startsWith("https://qalami.app")) { r.deny(); return; }
-                    if (checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                        r.grant(new String[]{ android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE });
-                    } else { camReq = r; requestPermissions(new String[]{ android.Manifest.permission.CAMERA }, 77); }
+                    boolean cam = false, mic = false;
+                    for (String x : r.getResources()) {
+                        if (android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(x)) cam = true;
+                        if (android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(x)) mic = true;
+                    }
+                    if ((!cam && !mic) || !String.valueOf(r.getOrigin()).startsWith("https://qalami.app")) { r.deny(); return; }
+                    String perm = cam ? android.Manifest.permission.CAMERA : android.Manifest.permission.RECORD_AUDIO;
+                    camRes = cam ? android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE : android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE;
+                    if (checkSelfPermission(perm) == android.content.pm.PackageManager.PERMISSION_GRANTED) r.grant(new String[]{ camRes });
+                    else { camReq = r; requestPermissions(new String[]{ perm }, 77); }
                 });
             }
 
@@ -270,6 +275,10 @@ public class MainActivity extends Activity {
                         200, "OK", h, getAssets().open(a));
             }
             String[] parts = path.split("/");
+            if (parts.length == 4 && parts[1].equals("doc") && parts[3].matches("rec-[0-9]{1,15}\\.webm")) {
+                File f = new File(lib.dir(parts[2]), parts[3]);
+                if (f.exists()) { h.put("Content-Length", String.valueOf(f.length())); return new WebResourceResponse("audio/webm", null, 200, "OK", h, new FileInputStream(f)); }
+            }
             if (parts.length == 4 && parts[1].equals("doc") && parts[3].equals("doc.pdf")) {
                 File f = lib.pdf(parts[2]);
                 if (f.exists()) {
@@ -459,11 +468,12 @@ public class MainActivity extends Activity {
     }
 
     private android.webkit.PermissionRequest camReq;
+    private String camRes;
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         super.onRequestPermissionsResult(code, perms, res);
         if (code == 77 && camReq != null) {
-            if (res.length > 0 && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) camReq.grant(new String[]{ android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE });
+            if (res.length > 0 && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) camReq.grant(new String[]{ camRes });
             else camReq.deny();
             camReq = null;
         }
@@ -552,27 +562,30 @@ public class MainActivity extends Activity {
     FileOutputStream exportOut;
     File exportFile;
 
-    void publishExport(File f, String name) {
+    void publishExport(File f, String name) { publishExport(f, name, "pdf"); }
+    void publishExport(File f, String name, String ext) {
+        boolean img = !ext.equals("pdf");
+        String mt = ext.equals("pdf") ? "application/pdf" : ext.equals("png") ? "image/png" : "image/jpeg";
         try {
             if (android.os.Build.VERSION.SDK_INT < 29) {
                 File d = getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS);
-                File out = new File(d, name + ".pdf");
+                File out = new File(d, name + "." + ext);
                 try (InputStream i = new FileInputStream(f); OutputStream o = new FileOutputStream(out)) { copy(i, o); }
                 toast("انحفظ في: " + out.getAbsolutePath());
                 return;
             }
             android.content.ContentValues v = new android.content.ContentValues();
-            v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name + ".pdf");
-            v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/pdf");
-            v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/قلمي");
-            Uri uri = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+            v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name + "." + ext);
+            v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mt);
+            v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, (img ? android.os.Environment.DIRECTORY_PICTURES : android.os.Environment.DIRECTORY_DOWNLOADS) + "/قلمي");
+            Uri uri = getContentResolver().insert(img ? android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI : android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
             if (uri == null) throw new Exception("insert");
             try (InputStream i = new FileInputStream(f); OutputStream o = getContentResolver().openOutputStream(uri)) { copy(i, o); }
             f.delete();
             runOnUiThread(() -> {
-                toast("انحفظ في التنزيلات / قلمي");
+                toast(img ? "انحفظت في الصور / قلمي" : "انحفظ في التنزيلات / قلمي");
                 Intent send = new Intent(Intent.ACTION_SEND);
-                send.setType("application/pdf");
+                send.setType(mt);
                 send.putExtra(Intent.EXTRA_STREAM, uri);
                 send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 try { startActivity(Intent.createChooser(send, "شارك الملف")); } catch (Exception ignored) { }
@@ -675,15 +688,16 @@ public class MainActivity extends Activity {
             if (key.equals("paper") || key.equals("bg") || key.equals("cover")) lib.update(id, key, val);
         }
 
-        @JavascriptInterface public void exportPart(String title, String b64, boolean first, boolean done) {
-            if (!onApp) return;
+        @JavascriptInterface public void exportPart(String title, String b64, boolean first, boolean done) { filePart(title, "pdf", b64, first, done); }
+        @JavascriptInterface public void filePart(String title, String ext, String b64, boolean first, boolean done) {
+            if (!onApp || !(ext.equals("pdf") || ext.equals("jpg") || ext.equals("png"))) return;
             synchronized (MainActivity.this) {
                 try {
                     if (first) {
                         if (exportOut != null) try { exportOut.close(); } catch (Exception ignored) { }
                         File dir = new File(getCacheDir(), "export");
                         dir.mkdirs();
-                        exportFile = new File(dir, "out.pdf");
+                        exportFile = new File(dir, "out." + ext);
                         exportOut = new FileOutputStream(exportFile);
                     }
                     if (exportOut == null) return;
@@ -693,7 +707,7 @@ public class MainActivity extends Activity {
                         exportOut = null;
                         File f = exportFile;
                         String name = (title == null ? "قلمي" : title).replaceAll("[\\\\/:*?\"<>|]", "_").trim();
-                        new Thread(() -> publishExport(f, name.isEmpty() ? "قلمي" : name)).start();
+                        new Thread(() -> publishExport(f, name.isEmpty() ? "قلمي" : name, ext)).start();
                     }
                 } catch (Exception e) {
                     exportOut = null;
@@ -701,6 +715,32 @@ public class MainActivity extends Activity {
                 }
             }
         }
+
+        // voice recordings of a lesson, saved next to the document
+        FileOutputStream audioOut;
+        @JavascriptInterface public void audioPart(String id, String rec, String b64, boolean first, boolean done) {
+            if (!onApp || rec == null || !rec.matches("[0-9]{1,15}")) return;
+            synchronized (MainActivity.this) {
+                try {
+                    if (first) { if (audioOut != null) try { audioOut.close(); } catch (Exception ignored) { } audioOut = new FileOutputStream(new File(lib.dir(id), "rec-" + rec + ".webm")); }
+                    if (audioOut == null) return;
+                    if (!b64.isEmpty()) audioOut.write(Base64.decode(b64, Base64.DEFAULT));
+                    if (done) { audioOut.close(); audioOut = null; }
+                } catch (Exception e) { audioOut = null; toast("ما قدرت أحفظ التسجيل"); }
+            }
+        }
+        @JavascriptInterface public void audioDelete(String id, String rec) {
+            if (!onApp || rec == null || !rec.matches("[0-9]{1,15}")) return;
+            try { new File(lib.dir(id), "rec-" + rec + ".webm").delete(); } catch (Exception ignored) { }
+        }
+        // homework reminders
+        @JavascriptInterface public void remind(String key, double when, String title, String text) {
+            if (!onApp || key == null || key.length() > 60) return;
+            Reminder.set(MainActivity.this, key, (long) when, title, text);
+            if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                runOnUiThread(() -> requestPermissions(new String[]{ "android.permission.POST_NOTIFICATIONS" }, 78));
+        }
+        @JavascriptInterface public void unremind(String key) { if (onApp && key != null) Reminder.cancel(MainActivity.this, key); }
 
         @JavascriptInterface public void blobPart(String token, String b64, boolean done) {
             synchronized (MainActivity.this) {

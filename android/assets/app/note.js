@@ -58,7 +58,7 @@ const ICON = {
   lasso: 'M12 4c4.7 0 8 2.4 8 5.5S16.7 15 12 15c-1.2 0-2.3-.2-3.3-.5M5.5 12.6C4.6 11.7 4 10.6 4 9.5 4 6.4 7.3 4 12 4M8 14c-1.5 1.5-1 4 1 5',
   temp: 'M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1',
   line: 'M5 19L19 5', rect: 'M4 6h16v12H4z', ellipse: 'M12 5c4.4 0 8 3.1 8 7s-3.6 7-8 7-8-3.1-8-7 3.6-7 8-7z', arrow: 'M5 19L19 5M10 5h9v9',
-  text: 'M5 6V4h14v2M12 4v16M9 20h6', image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 8.5h.01', ruler: 'M3 15.5L15.5 3 21 8.5 8.5 21zM7 12l2 2M10 9l2 2M13 6l2 2', clock: 'M12 4a8.5 8.5 0 1 0 0 17 8.5 8.5 0 1 0 0-17zM12 8.5v4.5l3 2M9.5 2h5', grip: 'M8 9h.01M12 9h.01M16 9h.01M8 15h.01M12 15h.01M16 15h.01'
+  text: 'M5 6V4h14v2M12 4v16M9 20h6', mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21', split: 'M3 5h18v14H3zM12 5v14', image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 8.5h.01', ruler: 'M3 15.5L15.5 3 21 8.5 8.5 21zM7 12l2 2M10 9l2 2M13 6l2 2', clock: 'M12 4a8.5 8.5 0 1 0 0 17 8.5 8.5 0 1 0 0-17zM12 8.5v4.5l3 2M9.5 2h5', grip: 'M8 9h.01M12 9h.01M16 9h.01M8 15h.01M12 15h.01M16 15h.01'
 };
 
 // ---------- saving ----------
@@ -79,9 +79,19 @@ const tablist = mk('div', 'tablist', tabsEl);
 mk('span', 'sep-v', tabsEl);
 ib(tabsEl, 'تراجع', ICON.undo, () => undo());
 ib(tabsEl, 'إعادة', ICON.redo, () => redo());
+const embed = new URLSearchParams(location.search).has('embed');
+if (embed) document.body.classList.add('embed');
+const splitBtn = ib(tabsEl, 'شاشتين', ICON.split, () => toggleSplit(splitBtn));
+const micBtn = ib(tabsEl, 'تسجيل الشرح', ICON.mic, () => openRecMenu(micBtn));
 const timerBtn = ib(tabsEl, 'مؤقت المذاكرة', ICON.clock, () => openTimerMenu(timerBtn));
 const lookBtn = ib(tabsEl, 'المظهر', ICON.look, e => openLook(lookBtn));
-ib(tabsEl, 'تصدير PDF', ICON.share, () => exportPdf());
+const shareBtn = ib(tabsEl, 'تصدير ومشاركة', ICON.share, () => {
+  closeMenus(); menu.textContent = '';
+  mk('h5', '', menu, 'تصدير ومشاركة');
+  menuItem('شارك هذي الصفحة كصورة', ICON.image, false, () => { closeMenus(); sharePageImage(); });
+  menuItem('صدّر الملف كامل PDF', ICON.share, false, () => { closeMenus(); exportPdf(); });
+  showMenu(shareBtn);
+});
 function renderTabs() {
   let open = LS.get('tabs', []).filter(t => t !== id);
   open.unshift(id); open = open.slice(0, 8); LS.set('tabs', open);
@@ -588,7 +598,7 @@ function hlFirst(list) { list = list || []; const im = s => s.t === 'img', h = s
 function paintInk(i, ctx, hctx, k) {
   const now = performance.now(), isHl = s => !s.t && kindOf(s) === 'hl';
   const put = (s, f) => drawItem(isHl(s) ? hctx : ctx, s, k, f);
-  for (const s of hlFirst(ink[i])) put(s);
+  for (const s of hlFirst(ink[i])) put(s, PLAY && s.ar === PLAY.rec && s.at > PLAY.t ? 0.22 : undefined);
   const fade = tempAlpha(now);
   for (const t of S.temp) if (t.page === i) put(t.s, fade);
   if (S.cur && S.curPage === i && S.cur.k !== 'lasso') put(S.cur);
@@ -747,6 +757,7 @@ function makeSel(page, items) {
   act('كبّر', () => grow(1.2));
   act('صغّر', () => grow(1 / 1.2));
   act('لوّن', () => { record(page); const c = slots[S.slot].c; S.sel.items.forEach(s => s.c = c); drawInk(page); save(); say('تلوّن'); });
+  if (S.sel.items.some(x => !x.t)) act('حوّل لكتابة', () => toText(page, S.sel.items));
   act('تم', () => clearSel());
   let drag = null;
   selEl.addEventListener('pointerdown', e => {
@@ -941,6 +952,7 @@ function end(e) {
   }
   if (s.k === 'temp') { S.temp.push({ page: i, s }); tempLast = performance.now(); if (!fading) requestAnimationFrame(fadeLoop); return; }
   delete s.a;
+  if (REC) { s.ar = REC.rec; s.at = Math.max(0, Math.round(performance.now() - REC.t0 - 800)); }
   record(i);
   (ink[i] = ink[i] || []).push(s); drawInk(i); save();
 }
@@ -1227,25 +1239,6 @@ function build() {
   if (meta.page > 0 && meta.page < N) scrollToPage(meta.page);
   onScroll();
 }
-if (!meta) {
-  $('loading').textContent = 'ما لقيت هذا الملف.';
-} else {
-  document.title = meta.title;
-  renderTabs(); placeBar(); setEye(true); ui();
-  if (meta.type === 'notebook') {
-    N = Math.max(1, meta.pages || 1);
-    build();
-  } else {
-    pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdfjs/pdf.worker.min.js';
-    $('loading').textContent = 'جاري فتح الكتاب…';
-    pdfjsLib.getDocument({ url: '/doc/' + id + '/doc.pdf', disableRange: true, disableStream: true, isEvalSupported: false }).promise
-      .then(d => { pdf = d; N = d.numPages; return d.getPage(1); })
-      .then(pg => { const v = pg.getViewport({ scale: 1 }); ratio = v.height / v.width; build(); })
-      .catch(() => { $('loading').textContent = 'ما قدرت أفتح الكتاب. ممكن الملف خربان.'; });
-  }
-}
-
-
 // ---------- pictures: from the gallery or the camera ----------
 function openImgMenu(anchor) {
   closeMenus(); menu.textContent = '';
@@ -1346,7 +1339,7 @@ function buildRuler() {
   const up = e => { pts.delete(e.pointerId); g = pts.size ? { rot: false, x: RU.x, y: RU.y, a: RU.a, p: [...pts.values()].map(v => v.slice()) } : null; LS.set('ruler', RU); };
   ruler.addEventListener('pointerup', up); ruler.addEventListener('pointercancel', up);
 }
-if (RU && RU.on) setTimeout(() => { buildRuler(); ruleB.classList.add('on'); }, 0);
+if (RU && RU.on && !embed) setTimeout(() => { buildRuler(); ruleB.classList.add('on'); }, 0);
 // which long edge of the ruler is the pen next to? returns that edge's line
 function ruleEdge(cx, cy) {
   if (!ruler || !RU) return null;
@@ -1405,7 +1398,175 @@ function openTimerMenu(anchor) {
   if (TM) menuItem('وقّف المؤقت', null, false, () => { closeMenus(); stopTimer(); say('وقف المؤقت'); });
   showMenu(anchor.closest && anchor.closest('.tabs') ? anchor : timerBtn);
 }
-if (TM) runTimer();
+if (TM && !embed) runTimer();
+
+
+// ---------- record the lesson's voice; tap your writing later to hear that moment ----------
+let REC = null, PLAY = null, recEl = null;
+const recsKey = 'recs:' + id;
+function openRecMenu(anchor) {
+  closeMenus(); menu.textContent = '';
+  mk('h5', '', menu, 'تسجيل الشرح');
+  if (REC) menuItem('وقّف التسجيل', ICON.mic, true, () => { closeMenus(); stopRec(); });
+  else menuItem('ابدأ التسجيل', ICON.mic, false, () => { closeMenus(); startRec(); });
+  const list = LS.get(recsKey, []);
+  if (list.length) mk('h5', '', menu, 'تسجيلاتي — اختر واحد واضغط على كتابتك');
+  list.slice().reverse().forEach((r, j) => menuItem('▶ تسجيل ' + ar(list.length - j) + ' · ' + ar(Math.max(1, Math.round(r.dur / 60000))) + ' د · ' + new Date(r.rec).toLocaleDateString('ar-SA', { day: 'numeric', month: 'short' }), null, PLAY && PLAY.rec === r.rec, () => { closeMenus(); openPlayer(r); }));
+  showMenu(anchor);
+}
+const b64of = blob => new Promise(ok => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1] || ''); fr.readAsDataURL(blob); });
+async function startRec() {
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch (e) { say('ما قدرت أفتح المايك. اسمح للتطبيق يستخدمه'); return; }
+  const mt = ['audio/webm;codecs=opus', 'audio/webm'].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
+  const mr = new MediaRecorder(stream, mt ? { mimeType: mt, audioBitsPerSecond: 32000 } : undefined);
+  const rec = Date.now();
+  REC = { rec, t0: performance.now(), mr, stream, first: true, queue: Promise.resolve() };
+  // every few seconds the sound is written to the tablet, so nothing is lost if the app closes
+  mr.ondataavailable = ev => {
+    const r = REC || mr._r; if (!ev.data || !ev.data.size) return;
+    const first = r.first; r.first = false;
+    r.queue = r.queue.then(async () => { const b = await b64of(ev.data); try { Q.audioPart(id, String(rec), b, first, false); } catch (x) {} });
+  };
+  mr._r = REC;
+  mr.onstop = () => {
+    const r = mr._r; r.queue = r.queue.then(() => { try { Q.audioPart(id, String(rec), '', r.first, true); } catch (x) {} });
+    stream.getTracks().forEach(t => t.stop());
+  };
+  mr.start(4000);
+  recEl = mk('button', 'recpill', document.body); recEl.type = 'button'; recEl.onclick = () => stopRec();
+  const tick = () => { if (!REC) return; const t = Math.floor((performance.now() - REC.t0) / 1000); recEl.textContent = '● تسجيل ' + ar(Math.floor(t / 60)) + ':' + ar(String(t % 60).padStart(2, '0')) + '  ■'; };
+  REC.tick = setInterval(tick, 1000); tick(); micBtn.classList.add('on');
+  say('يسجّل الحين. اكتب عادي، وبعدين اضغط على كتابتك وتسمع اللحظة');
+}
+function stopRec() {
+  if (!REC) return;
+  const r = REC; REC = null;
+  clearInterval(r.tick); if (recEl) { recEl.remove(); recEl = null; } micBtn.classList.remove('on');
+  try { r.mr.stop(); } catch (e) {}
+  const list = LS.get(recsKey, []); list.push({ rec: r.rec, dur: Math.round(performance.now() - r.t0) }); LS.set(recsKey, list);
+  say('انحفظ التسجيل 🎙️');
+}
+window.addEventListener('pagehide', () => stopRec());
+let player = null;
+async function openPlayer(r) {
+  closePlayer();
+  const bar2 = mk('div', 'player', document.body);
+  const pp = mk('button', 'pbtn', bar2, '▶'), tm = mk('span', 'ptime', bar2, '…'), rng = mk('input', '', bar2), del = mk('button', 'pbtn s', bar2, '🗑'), x = mk('button', 'pbtn s', bar2, '✕');
+  rng.type = 'range'; rng.min = 0; rng.max = r.dur; rng.value = 0; rng.step = 100;
+  const au = new Audio();
+  player = { bar: bar2, au, r };
+  PLAY = { rec: r.rec, t: 1e12 };
+  try { const b = await (await fetch('/doc/' + id + '/rec-' + r.rec + '.webm')).blob(); if (!b.size) throw 0; au.src = URL.createObjectURL(b); }
+  catch (e) { tm.textContent = 'التسجيل مو موجود'; return; }
+  const fmt = ms => { const t = Math.floor(ms / 1000); return ar(Math.floor(t / 60)) + ':' + ar(String(t % 60).padStart(2, '0')); };
+  let last = 0;
+  const upd = () => {
+    if (!PLAY || !player || player.au !== au) return;
+    const ms = au.currentTime * 1000; tm.textContent = fmt(ms) + ' / ' + fmt(r.dur); rng.value = ms;
+    PLAY.t = au.paused && ms === 0 ? 1e12 : ms;
+    const now = performance.now(); if (now - last > 250) { last = now; pages.forEach(p => { if (p.mounted && (ink[p.i] || []).some(s => s.ar === r.rec)) { p.snap = null; drawInk(p.i); } }); }
+  };
+  au.ontimeupdate = upd; au.onplay = () => { pp.textContent = '❚❚'; upd(); }; au.onpause = () => pp.textContent = '▶';
+  au.onended = () => { if (PLAY) PLAY.t = 1e12; upd(); };
+  pp.onclick = () => au.paused ? au.play() : au.pause();
+  rng.oninput = () => { au.currentTime = rng.value / 1000; upd(); };
+  x.onclick = closePlayer;
+  del.onclick = () => {
+    if (del.dataset.sure !== '1') { del.dataset.sure = '1'; del.textContent = 'متأكد؟'; return; }
+    try { Q.audioDelete(id, String(r.rec)); } catch (e) {}
+    LS.set(recsKey, LS.get(recsKey, []).filter(o => o.rec !== r.rec)); closePlayer(); say('انحذف التسجيل');
+  };
+  upd(); say('اضغط على أي شي كتبته وقت التسجيل وتسمعه');
+}
+function closePlayer() {
+  if (!player) return;
+  try { player.au.pause(); URL.revokeObjectURL(player.au.src); } catch (e) {}
+  player.bar.remove(); player = null; PLAY = null; redrawAll();
+}
+// while a recording is open, tapping your writing jumps the sound to when you wrote it
+pagesEl.addEventListener('pointerdown', e => {
+  if (!player || !player.au.src) return;
+  const c = e.target.closest && e.target.closest('canvas.ink'); if (!c) return;
+  const [x, y] = units(e, c), i = +c.dataset.i;
+  const s = (ink[i] || []).find(o => o.ar === player.r.rec && hit(o, x, y, 14));
+  if (!s) return;
+  e.stopImmediatePropagation(); e.preventDefault();
+  player.au.currentTime = Math.max(0, s.at / 1000 - 1.5); player.au.play();
+}, true);
+
+// ---------- two screens: another book or notebook next to this one ----------
+let splitEl = null;
+function toggleSplit(anchor) {
+  if (splitEl) { splitEl.remove(); splitEl = null; splitBtn.classList.remove('on'); sc.style.left = ''; $('pg').style.left = ''; setTimeout(() => { const c = currentPage(); if (Z === 1) layout(); scrollToPage(c); placeBar(); }, 60); return; }
+  closeMenus(); menu.textContent = '';
+  mk('h5', '', menu, 'افتح جنبه');
+  let lib = []; try { lib = JSON.parse(Q.list()); } catch (e) {}
+  lib.filter(x => x.id !== id).sort((a, b) => (b.opened || 0) - (a.opened || 0)).slice(0, 12)
+    .forEach(x => menuItem(x.title, x.type === 'pdf' ? ICON.pages : ICON.text, false, () => { closeMenus(); openSplit(x.id); }));
+  if (lib.length < 2) mk('h5', '', menu, 'ما عندك ملف ثاني');
+  showMenu(anchor);
+}
+function openSplit(other) {
+  splitEl = mk('iframe', 'splitf', document.body);
+  splitEl.src = 'note.html?id=' + other + '&embed=1';
+  sc.style.left = '50%'; splitBtn.classList.add('on'); $('pg').style.left = '75%';
+  setTimeout(() => { const c = currentPage(); if (Z === 1) layout(); scrollToPage(c); placeBar(); }, 60);
+}
+
+// ---------- your handwriting becomes typed text ----------
+async function toText(page, items) {
+  const strokes = items.filter(x => !x.t); if (!strokes.length) return;
+  if (!window.QAI || !window.QAI.transcribe) { say('افتح المساعد مرة وحدة وفعّل Gemini'); return; }
+  const b = bounds(strokes), pad = 12, w = b[2] - b[0] + pad * 2, h = b[3] - b[1] + pad * 2;
+  const k = Math.min(4, 1400 / w), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+  const cx = c.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height);
+  cx.translate((pad - b[0]) * k, (pad - b[1]) * k); for (const s of strokes) drawItem(cx, s, k); cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over';
+  say('أقرأ خطك…');
+  let txt = '';
+  try { txt = (await window.QAI.transcribe(c.toDataURL('image/jpeg', 0.9).split(',')[1])).trim(); }
+  catch (e) { say(e.message || 'ما قدرت أقرأ الخط'); return; }
+  if (!txt) { say('ما قدرت أقرأ الخط'); return; }
+  const lines = txt.split('\n'), size = Math.max(14, Math.min(64, Math.round((b[3] - b[1]) / lines.length * 0.62)));
+  const m = document.createElement('canvas').getContext('2d'); m.font = size + 'px Plex, system-ui, sans-serif';
+  const rtl = isRtl(txt), bw = Math.max(...lines.map(l => m.measureText(l).width));
+  const it = { t: 'text', c: strokes[0].k === 'hl' ? '#111111' : strokes[0].c, s: size, x: r1(rtl ? b[2] : b[0]), y: r1(b[1]), rtl, v: txt, bw: r1(bw), bh: r1(lines.length * size * 1.3) };
+  record(page);
+  ink[page] = (ink[page] || []).filter(s => !strokes.includes(s)); ink[page].push(it);
+  clearSel(); drawInk(page); save(); say('صار كتابة ✓ (تراجع لو تبي خطك)');
+}
+
+// ---------- share one page as a picture ----------
+async function sharePageImage() {
+  commitText(); saveNow();
+  const i = currentPage(); say('أجهّز الصورة…');
+  try {
+    await preloadImgs();
+    const b64 = await pageImage(i, 1600);
+    const name = (meta.title || 'قلمي') + ' - صفحة ' + (i + 1), CH = 400000;
+    for (let o = 0; o < b64.length || o === 0; o += CH) Q.filePart(name, 'jpg', b64.slice(o, o + CH), o === 0, o + CH >= b64.length);
+  } catch (e) { say('ما قدرت أجهّز الصورة'); }
+}
+
+if (!meta) {
+  $('loading').textContent = 'ما لقيت هذا الملف.';
+} else {
+  document.title = meta.title;
+  if (!embed) renderTabs(); placeBar(); setEye(true); ui();
+  if (meta.type === 'notebook') {
+    N = Math.max(1, meta.pages || 1);
+    build();
+  } else {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdfjs/pdf.worker.min.js';
+    $('loading').textContent = 'جاري فتح الكتاب…';
+    pdfjsLib.getDocument({ url: '/doc/' + id + '/doc.pdf', disableRange: true, disableStream: true, isEvalSupported: false }).promise
+      .then(d => { pdf = d; N = d.numPages; return d.getPage(1); })
+      .then(pg => { const v = pg.getViewport({ scale: 1 }); ratio = v.height / v.width; build(); })
+      .catch(() => { $('loading').textContent = 'ما قدرت أفتح الكتاب. ممكن الملف خربان.'; });
+  }
+}
+
 
 // ---------- what the AI helper (ai.js) can see ----------
 async function pageImage(i, w, crop) {
