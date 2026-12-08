@@ -862,7 +862,7 @@ pagesEl.addEventListener('pointerdown', e => {
 // Hold the pen still at the end of a stroke and it becomes a clean line (or circle / rectangle),
 // like Huawei Notes and iPad. Keep holding and move: the line follows the pen.
 let holdT = 0, holdAt = null;
-function holdArm(x, y) { clearTimeout(holdT); holdAt = x == null ? null : [x, y]; holdT = setTimeout(snapShape, 480); }
+function holdArm(x, y) { clearTimeout(holdT); holdAt = x == null ? null : [x, y]; holdT = setTimeout(snapShape, 1000); }
 function snapLine(x1, y1, x2, y2) {
   const a = Math.atan2(y2 - y1, x2 - x1), L = Math.hypot(x2 - x1, y2 - y1), st = Math.PI / 4;
   const near = Math.round(a / st) * st;
