@@ -850,9 +850,9 @@ pagesEl.addEventListener('pointerdown', e => {
   if (S.tool === 'lasso') { S.cur = { k: 'lasso', p: [x, y] }; req(i); return; }
   if (S.tool === 'temp') { S.cur = { k: 'temp', c: '#ff3b30', w: r1(4 * perPx), p: [r1(x), r1(y)] }; req(i); return; }
   const pen = active();
-  const w = pen.w * perPx;
+  const w = pen.w * perPx * Z;
   if (S.tool === 'shape') { S.cur = { k: 'shape', c: pen.c, w: r1(w), p: [r1(x), r1(y), r1(x), r1(y)], a: [x, y] }; req(i); return; }
-  if (S.tool === 'hl') { S.cur = { k: 'hl', c: pen.c, w: r1(Math.max(w, 6 * perPx)), p: [r1(x), r1(y)] }; if (ruleStart(e, c)) { req(i); return; } if (hlStraight) { S.cur.line = [x, y]; S.cur.p.push(r1(x), r1(y)); } holdArm(); req(i); return; }
+  if (S.tool === 'hl') { S.cur = { k: 'hl', c: pen.c, w: r1(Math.max(w, 6 * perPx * Z)), p: [r1(x), r1(y)] }; if (ruleStart(e, c)) { req(i); return; } if (hlStraight) { S.cur.line = [x, y]; S.cur.p.push(r1(x), r1(y)); } holdArm(); req(i); return; }
   S.cur = { k: pen.k, c: pen.c, w: r1(w), p: [r1(x), r1(y)] };
   if (e.pointerType === 'pen' && e.pressure > 0 && pen.k !== 'marker') S.cur.pr = [Math.round(e.pressure * 100) / 100];
   if (ruleStart(e, c)) { req(i); return; }
@@ -1010,7 +1010,9 @@ sc.addEventListener('touchmove', e => {
     const m = [(a.clientX + b.clientX) / 2 - r.left, (a.clientY + b.clientY) / 2 - r.top];
     // two fingers moving together = scroll the page (no zoom) until the fingers clearly spread or pinch
     if (!pinch.zoom && Math.abs(d / pinch.d0 - 1) < 0.12) {
-      sc.scrollLeft -= m[0] - pinch.m[0]; sc.scrollTop -= m[1] - pinch.m[1];
+      const now = performance.now(), dt = Math.max(1, now - (pinch.t || now - 16)), dx = m[0] - pinch.m[0], dy = m[1] - pinch.m[1];
+      sc.scrollLeft -= dx; sc.scrollTop -= dy;
+      pinch.vx = 0.7 * (dx / dt) + 0.3 * (pinch.vx || 0); pinch.vy = 0.7 * (dy / dt) + 0.3 * (pinch.vy || 0); pinch.t = now;
       pinch.m = m; pinch.m0 = m; pinch.f = 1; pinch.c = [sc.scrollLeft + m[0], sc.scrollTop + m[1]];
       return;
     }
@@ -1032,33 +1034,48 @@ sc.addEventListener('touchmove', e => {
 }, { passive: false });
 function endTouch(e) {
   if (pinch && touchesFor(e).length < 2) {
-    const c = pinch.c, f = pinch.f, m = pinch.m;
+    const c = pinch.c, f = pinch.f, m = pinch.m, P = pinch;
     pinch = null;
     pagesEl.style.transform = '';
-    if (Math.abs(f - 1) <= 0.01) { sc.scrollLeft = c[0] - m[0]; sc.scrollTop = c[1] - m[1]; scheduleHd(); }
-    else {
-      const cur = currentPage();
+    if (!P.zoom || Math.abs(f - 1) <= 0.01) {
+      if (P.zoom) { sc.scrollLeft = c[0] - m[0]; sc.scrollTop = c[1] - m[1]; }
+      const stale = performance.now() - (P.t || 0) > 90;
+      if (!P.zoom && !stale) glide(P.vx || 0, P.vy || 0); else scheduleHd();
+    } else {
+      // keep the exact spot of the page that was under the fingers under the fingers
+      const sr = sc.getBoundingClientRect(), i = Math.max(0, Math.min(N - 1, Math.floor((c[1] - PAD) / (H + GAP))));
+      const pr = pages[i].el.getBoundingClientRect();
+      const fx = (c[0] - (pr.left - sr.left + sc.scrollLeft)) / W, fy = (c[1] - (pr.top - sr.top + sc.scrollTop)) / H;
       Z = Math.max(1, Math.min(5, Z * f));
       layout();
-      sc.scrollLeft = c[0] * f - m[0]; sc.scrollTop = c[1] * f - m[1];
-      if (Z === 1) sc.scrollLeft = 0;
-      if (!sc.scrollTop && cur) scrollToPage(cur);
+      const nr = pages[i].el.getBoundingClientRect();
+      sc.scrollLeft = nr.left - sr.left + sc.scrollLeft + fx * W - m[0];
+      sc.scrollTop = nr.top - sr.top + sc.scrollTop + fy * H - m[1];
     }
     return;
   }
   if (pan && touchesFor(e).length === 0) {
-    let vx = pan.vx, vy = pan.vy; pan = null;
-    if (performance.now() - 0 > 0 && (Math.abs(vx) > 0.15 || Math.abs(vy) > 0.15)) {
-      let last = performance.now();
-      const step = now => {
-        const dt = now - last; last = now;
-        sc.scrollLeft -= vx * dt; sc.scrollTop -= vy * dt;
-        vx *= Math.pow(0.995, dt); vy *= Math.pow(0.995, dt);
-        if (Math.abs(vx) > 0.02 || Math.abs(vy) > 0.02) fling = requestAnimationFrame(step);
-      };
-      fling = requestAnimationFrame(step);
-    }
+    const stale = performance.now() - pan.t > 90;
+    const vx = pan.vx, vy = pan.vy; pan = null;
+    if (!stale) glide(vx, vy);
   }
+}
+// keep sliding after a quick swipe and slow down gently, like a phone list
+function glide(vx, vy) {
+  cancelAnimationFrame(fling);
+  if (Math.abs(vx) < 0.12 && Math.abs(vy) < 0.12) { scheduleHd(); return; }
+  const cap = 8; vx = Math.max(-cap, Math.min(cap, vx * 1.15)); vy = Math.max(-cap, Math.min(cap, vy * 1.15));
+  let last = performance.now();
+  const step = now => {
+    const dt = Math.min(40, now - last); last = now;
+    const l = sc.scrollLeft, t = sc.scrollTop;
+    sc.scrollLeft -= vx * dt; sc.scrollTop -= vy * dt;
+    const k = Math.pow(0.9975, dt); vx *= k; vy *= k;
+    const stuck = sc.scrollLeft === l && sc.scrollTop === t;
+    if (!stuck && (Math.abs(vx) > 0.03 || Math.abs(vy) > 0.03)) fling = requestAnimationFrame(step);
+    else { fling = 0; scheduleHd(); }
+  };
+  fling = requestAnimationFrame(step);
 }
 sc.addEventListener('touchend', endTouch);
 sc.addEventListener('touchcancel', endTouch);
