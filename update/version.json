@@ -1,6 +1,6 @@
 {
- "versionCode": 20,
- "versionName": "3.6",
- "sha256": "9615dfe299ebf5f9801060f6009915d933069c80ab763cbcbcd1b16f11088dbc",
- "notes": "القلم ما يتحول لخط إلا إذا وقفت ثانية كاملة"
+ "versionCode": 21,
+ "versionName": "3.7",
+ "sha256": "abe79e392d4c3cccbf0dc48e6c0d7be021aeb94c060a5c7331da75f446d62758",
+ "notes": "بحث، مواد، جدول الحصص، المساعد يتكلم، قوالب، قفل بالبصمة، ستيكرات"
 }
