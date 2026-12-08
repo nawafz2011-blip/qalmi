@@ -58,7 +58,7 @@ const ICON = {
   lasso: 'M12 4c4.7 0 8 2.4 8 5.5S16.7 15 12 15c-1.2 0-2.3-.2-3.3-.5M5.5 12.6C4.6 11.7 4 10.6 4 9.5 4 6.4 7.3 4 12 4M8 14c-1.5 1.5-1 4 1 5',
   temp: 'M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1',
   line: 'M5 19L19 5', rect: 'M4 6h16v12H4z', ellipse: 'M12 5c4.4 0 8 3.1 8 7s-3.6 7-8 7-8-3.1-8-7 3.6-7 8-7z', arrow: 'M5 19L19 5M10 5h9v9',
-  text: 'M5 6V4h14v2M12 4v16M9 20h6', mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21', split: 'M3 5h18v14H3zM12 5v14', image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 8.5h.01', ruler: 'M3 15.5L15.5 3 21 8.5 8.5 21zM7 12l2 2M10 9l2 2M13 6l2 2', clock: 'M12 4a8.5 8.5 0 1 0 0 17 8.5 8.5 0 1 0 0-17zM12 8.5v4.5l3 2M9.5 2h5', grip: 'M8 9h.01M12 9h.01M16 9h.01M8 15h.01M12 15h.01M16 15h.01'
+  text: 'M5 6V4h14v2M12 4v16M9 20h6', mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21', split: 'M3 5h18v14H3zM12 5v14', image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 8.5h.01', ruler: 'M3 15.5L15.5 3 21 8.5 8.5 21zM7 12l2 2M10 9l2 2M13 6l2 2', clock: 'M12 4a8.5 8.5 0 1 0 0 17 8.5 8.5 0 1 0 0-17zM12 8.5v4.5l3 2M9.5 2h5', star: 'M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z', tpl: 'M4 4h16v16H4zM4 9h16M10 9v11', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 1 0 0-14zM20 20l-4-4', grip: 'M8 9h.01M12 9h.01M16 9h.01M8 15h.01M12 15h.01M16 15h.01'
 };
 
 // ---------- saving ----------
@@ -81,6 +81,7 @@ ib(tabsEl, 'تراجع', ICON.undo, () => undo());
 ib(tabsEl, 'إعادة', ICON.redo, () => redo());
 const embed = new URLSearchParams(location.search).has('embed');
 if (embed) document.body.classList.add('embed');
+const findBtn = ib(tabsEl, 'ابحث في الملف', ICON.search, () => openFind());
 const splitBtn = ib(tabsEl, 'شاشتين', ICON.split, () => toggleSplit(splitBtn));
 const micBtn = ib(tabsEl, 'تسجيل الشرح', ICON.mic, () => openRecMenu(micBtn));
 const timerBtn = ib(tabsEl, 'مؤقت المذاكرة', ICON.clock, () => openTimerMenu(timerBtn));
@@ -130,6 +131,8 @@ const shapeB = ib(bar, 'أشكال', ICON.line, () => { if (S.tool === 'shape' &
 const textB = ib(bar, 'نص بالكيبورد', ICON.text, () => { if (S.tool === 'text' && !S.eye) openColor(textB); else setTool('text'); });
 const imgB = ib(bar, 'صورة', ICON.image, () => openImgMenu(imgB));
 const ruleB = ib(bar, 'مسطرة', ICON.ruler, () => toggleRuler());
+const stkB = ib(bar, 'ستيكرات', ICON.star, () => openStickers(stkB));
+const tplB = ib(bar, 'قوالب الصفحة', ICON.tpl, () => openTemplates(tplB));
 mk('hr', '', bar);
 // ready thicknesses (thin / medium / thick) and quick colours, like Huawei Notes
 const WIDTHS = { pen: [2, 4, 6], hl: [16, 28, 40], shape: [2, 4, 6], text: [18, 24, 32] };
@@ -1566,8 +1569,188 @@ async function sharePageImage() {
   } catch (e) { say('ما قدرت أجهّز الصورة'); }
 }
 
+// ---------- stickers: ready marks you drop on the page ----------
+const STICKERS = ['✅', '❌', '⭐', '🌟', '❗', '❓', '💡', '📌', '🔥', '👍', '💯', '🎯', '➡️', '⬅️', '⬆️', '⬇️', '✏️', '📝', '⚠️', '❤️'];
+const STAMPS = [['ممتاز', '#16a34a'], ['مهم', '#dc2626'], ['راجع', '#ea580c'], ['احفظ', '#7c3aed'], ['سؤال اختبار', '#2f4fd8'], ['فهمت ✓', '#0f766e']];
+function measure(v, s) { const m = document.createElement('canvas').getContext('2d'); m.font = s + 'px Plex, system-ui, sans-serif'; return Math.max(...v.split('\n').map(l => m.measureText(l).width)); }
+function textItem(v, x, y, s, c, how) {
+  // how: 'center' (x is the middle), 'right' (x is the right edge), 'left'
+  const rtl = isRtl(v), bw = measure(v, s), lines = v.split('\n').length;
+  let rx = how === 'center' ? x + bw / 2 : how === 'left' ? x + bw : x;   // right edge
+  return { t: 'text', c, s, x: r1(rtl ? rx : rx - bw), y: r1(y), rtl, v, bw: r1(bw), bh: r1(lines * s * 1.3) };
+}
+function visibleMid(i) {
+  const pr = pages[i].el.getBoundingClientRect(), box = sc.getBoundingClientRect();
+  return [((Math.max(pr.left, box.left) + Math.min(pr.right, box.right)) / 2 - pr.left) / pr.width * U,
+          ((Math.max(pr.top, box.top) + Math.min(pr.bottom, box.bottom)) / 2 - pr.top) / pr.width * U];
+}
+function dropSticker(v, s, c) {
+  const i = currentPage(), [mx, my] = visibleMid(i), it = textItem(v, mx, my - s * 0.65, s, c, 'center');
+  record(i); (ink[i] = ink[i] || []).push(it); drawInk(i); save();
+  setTool('lasso'); makeSel(i, [it]);
+  say('حرّكه لمكانه، وكبّره أو صغّره من الأزرار');
+}
+function openStickers(anchor) {
+  closeMenus(); menu.textContent = '';
+  mk('h5', '', menu, 'ستيكرات');
+  const g = mk('div', 'stk', menu);
+  for (const e of STICKERS) { const b = mk('button', '', g, e); b.type = 'button'; b.onclick = () => { closeMenus(); dropSticker(e, 64, '#111111'); }; }
+  mk('h5', '', menu, 'أختام');
+  const g2 = mk('div', 'stk stamps', menu);
+  for (const [t, c] of STAMPS) { const b = mk('button', '', g2, t); b.type = 'button'; b.style.color = c; b.style.borderColor = c; b.onclick = () => { closeMenus(); dropSticker(t, 40, c); }; }
+  showMenu(anchor);
+}
+
+// ---------- page templates: Cornell notes, table, mind map, exam review ----------
+function line(x1, y1, x2, y2, w, c) { return { k: 'shape', c: c || '#94a3b8', w: w || 2.5, p: [x1, y1, x2, y2].map(r1) }; }
+function boxShape(kind, x0, y0, x1, y1, w, c) { return { k: 'shape', c: c || '#94a3b8', w: w || 2.5, p: shapePoints(kind, x0, y0, x1, y1).map(r1) }; }
+const TEMPLATES = {
+  cornell: { n: 'ملاحظات كورنيل', d: 'أسئلة على اليمين، شرح، وملخص تحت', make(PH) {
+    const g = '#64748b', a = '#2f4fd8', yb = Math.round(PH * 0.78);
+    return [textItem('الموضوع: ..............................', 950, 36, 26, g, 'right'), textItem('التاريخ: ............', 50, 36, 26, g, 'left'),
+      line(40, 92, 960, 92, 3, a), line(700, 92, 700, yb, 3, a), line(40, yb, 960, yb, 3, a),
+      textItem('الكلمات المهمة والأسئلة', 950, 104, 20, a, 'right'), textItem('الملاحظات والشرح', 685, 104, 20, a, 'right'),
+      textItem('الملخص (بكلماتي)', 950, yb + 12, 20, a, 'right')];
+  } },
+  table: { n: 'جدول', d: '٤ أعمدة و١٢ صف', make(PH) {
+    const out = [textItem('العنوان: ..............................', 950, 36, 26, '#64748b', 'right')];
+    const x0 = 50, x1 = 950, y0 = 100, rows = 12, rh = Math.floor((PH - 160) / rows), cols = 4;
+    for (let r = 0; r <= rows; r++) out.push(line(x0, y0 + r * rh, x1, y0 + r * rh, r <= 1 || r === rows ? 3 : 2));
+    for (let c = 0; c <= cols; c++) out.push(line(x0 + c * (x1 - x0) / cols, y0, x0 + c * (x1 - x0) / cols, y0 + rows * rh, c === 0 || c === cols ? 3 : 2));
+    return out;
+  } },
+  mind: { n: 'خريطة ذهنية', d: 'فكرة في النص وحولها ٦ أفكار', make(PH) {
+    const cx = 500, cy = Math.round(PH / 2), a = '#2f4fd8', out = [boxShape('ellipse', cx - 160, cy - 80, cx + 160, cy + 80, 4, a), textItem('الفكرة الرئيسية', cx, cy - 17, 28, a, 'center')];
+    const cols = ['#16a34a', '#ea580c', '#7c3aed', '#db2777', '#0f766e', '#ca8a04'];
+    for (let j = 0; j < 6; j++) {
+      const ang = -Math.PI / 2 + j * Math.PI / 3, ex = cx + Math.cos(ang) * 340, ey = cy + Math.sin(ang) * 440;
+      const sx = cx + Math.cos(ang) * 165, sy = cy + Math.sin(ang) * 85, tx = ex - Math.cos(ang) * 118, ty = ey - Math.sin(ang) * 58;
+      out.push(line(sx, sy, tx, ty, 3, cols[j]), boxShape('ellipse', ex - 120, ey - 55, ex + 120, ey + 55, 3, cols[j]), textItem('فكرة ' + ar(j + 1), ex, ey - 13, 22, cols[j], 'center'));
+    }
+    return out;
+  } },
+  review: { n: 'ورقة مراجعة', d: 'تعاريف، قوانين، أسئلة متوقعة، أخطائي', make(PH) {
+    const out = [textItem('مراجعة: ..............................', 950, 36, 26, '#64748b', 'right')];
+    const parts = [['📌 أهم التعاريف', '#2f4fd8'], ['🧮 القوانين والقواعد', '#16a34a'], ['❓ أسئلة متوقعة في الاختبار', '#ea580c'], ['⚠️ أخطائي اللي ما أبي أكررها', '#dc2626']];
+    const top = 100, h = Math.floor((PH - top - 40) / 4);
+    parts.forEach(([t, c], j) => { const y = top + j * h; out.push(boxShape('rect', 40, y, 960, y + h - 20, 3, c), textItem(t, 940, y + 14, 24, c, 'right')); });
+    return out;
+  } }
+};
+function openTemplates(anchor) {
+  closeMenus(); menu.textContent = '';
+  mk('h5', '', menu, 'قوالب الصفحة');
+  for (const k in TEMPLATES) menuItem(TEMPLATES[k].n + ' · ' + TEMPLATES[k].d, ICON.tpl, false, () => { closeMenus(); useTemplate(k); });
+  showMenu(anchor);
+}
+function useTemplate(k) {
+  let i = currentPage();
+  // a page that already has writing keeps it: the template goes on a new page after it
+  if ((ink[i] || []).length) { if (meta.type !== 'notebook') { say('القوالب تنحط على صفحة فاضية'); return; } insertPage(i + 1); i = i + 1; }
+  const items = TEMPLATES[k].make(U * ratio);
+  record(i); ink[i] = (ink[i] || []).concat(items); drawInk(i); save();
+  say(TEMPLATES[k].n + ' ✓');
+}
+
+// ---------- search inside this file: printed words, typed text and your handwriting ----------
+const norm = s => String(s || '').normalize('NFKC').replace(/[ً-ٰٟـ]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).toLowerCase();
+const HWX = 'hwx:' + id;
+const sigOf = list => { let n = 0, p = 0; for (const s of list || []) if (!s.t && s.p && kindOf(s) !== 'shape' && kindOf(s) !== 'hl') { n++; p += s.p.length; } return n ? n + ':' + p : ''; };
+const textCache = {};
+async function textOf(i) {
+  if (textCache[i] == null) textCache[i] = pdf ? await pageText(i) : (ink[i] || []).filter(s => s.t === 'text').map(s => s.v).join('\n');
+  const hw = (LS.get(HWX, {})[i] || {}).t || '';
+  return [textCache[i], hw];
+}
+let findEl = null;
+function openFind() {
+  if (findEl) { findEl.querySelector('input').focus(); return; }
+  closeMenus();
+  findEl = mk('div', 'find', document.body);
+  const row = mk('div', 'findrow', findEl);
+  const inp = mk('input', '', row); inp.placeholder = 'ابحث في هذا الملف…'; inp.type = 'search';
+  ib(row, 'إغلاق', 'M6 6l12 12M18 6L6 18', () => { findEl.remove(); findEl = null; }, 'ib');
+  const info = mk('div', 'findinfo', findEl), list = mk('div', 'findlist', findEl);
+  const hwBtn = mk('button', 'findhw', findEl, '✍️ خلّه يقرأ خط يدي عشان يلقاه');
+  hwBtn.type = 'button';
+  hwBtn.onclick = async () => { hwBtn.disabled = true; const ok = await indexHandwriting(true, (a, b) => hwBtn.textContent = 'أقرأ خطك… ' + ar(a) + ' / ' + ar(b)); hwBtn.disabled = false; hwBtn.textContent = ok ? '✍️ قريت خطك ✓' : '✍️ خلّه يقرأ خط يدي عشان يلقاه'; if (ok) run(); };
+  let job = 0;
+  const run = async () => {
+    const q = norm(inp.value.trim()), my = ++job; list.textContent = '';
+    if (q.length < 2) { info.textContent = 'اكتب كلمة من الكتاب أو من خطك'; return; }
+    let found = 0;
+    for (let i = 0; i < N; i++) {
+      if (my !== job || !findEl) return;
+      if (pdf && i % 10 === 0) info.textContent = 'أدوّر… صفحة ' + ar(i + 1) + ' من ' + ar(N);
+      const [t, hw] = await textOf(i);
+      for (const [src, mine] of [[t, false], [hw, true]]) {
+        const n = norm(src), at = n.indexOf(q);
+        if (at < 0) continue;
+        found++;
+        const r = mk('button', 'findres', list); r.type = 'button';
+        mk('b', '', r, 'صفحة ' + ar(i + 1) + (mine ? ' · بخطك ✍️' : ''));
+        const flat = src.replace(/\s+/g, ' '), s0 = Math.max(0, at - 30);
+        mk('span', '', r, (s0 ? '…' : '') + flat.slice(s0, at + q.length + 40) + '…');
+        r.onclick = () => { scrollToPage(i); flashPage(i); };
+        break;
+      }
+    }
+    if (my === job) info.textContent = found ? 'لقيتها في ' + ar(found) + ' صفحة' : 'ما لقيتها' + (sigCount() ? '' : '');
+  };
+  const sigCount = () => 0;
+  let t0 = 0; inp.addEventListener('input', () => { clearTimeout(t0); t0 = setTimeout(run, 300); });
+  info.textContent = 'اكتب كلمة من الكتاب أو من خطك';
+  setTimeout(() => inp.focus(), 50);
+}
+function flashPage(i) { const el = pages[i] && pages[i].el; if (!el) return; el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+// read the handwriting of changed pages (Gemini), so search and the home page can find it
+let hwBusy = false;
+async function indexHandwriting(all, prog) {
+  if (hwBusy || !window.QAI || !window.QAI.transcribe) return false;
+  let key = ''; try { key = Q.aiKey(); } catch (e) {}
+  if (!key) { say('قراءة الخط تحتاج Gemini. حط المفتاح من المساعد ✨'); return false; }
+  if (!navigator.onLine) { say('قراءة الخط تحتاج نت'); return false; }
+  hwBusy = true;
+  const idx = LS.get(HWX, {}), todo = [];
+  for (let i = 0; i < N; i++) { const s = sigOf(ink[i]); if (s && (!idx[i] || idx[i].s !== s)) todo.push(i); else if (!s && idx[i]) delete idx[i]; }
+  const list = all ? todo : todo.slice(0, 1);
+  let n = 0;
+  for (const i of list) {
+    if (prog) prog(++n, list.length);
+    const strokes = (ink[i] || []).filter(x => !x.t && x.p && kindOf(x) !== 'hl' && kindOf(x) !== 'shape');
+    if (!strokes.length) { idx[i] = { s: sigOf(ink[i]), t: '' }; continue; }
+    const b = bounds(strokes), pad = 12, w = b[2] - b[0] + pad * 2, h = b[3] - b[1] + pad * 2;
+    const k = Math.min(2, 1200 / w), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+    const cx = c.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height);
+    cx.translate((pad - b[0]) * k, (pad - b[1]) * k); for (const s of strokes) drawItem(cx, s, k);
+    try { idx[i] = { s: sigOf(ink[i]), t: (await window.QAI.transcribe(c.toDataURL('image/jpeg', 0.85).split(',')[1])).trim().slice(0, 4000) }; }
+    catch (e) { if (all) say(e.message || 'ما قدرت أقرأ الخط'); LS.set(HWX, idx); hwBusy = false; return false; }
+    LS.set(HWX, idx);
+  }
+  LS.set(HWX, idx); hwBusy = false; return true;
+}
+// quietly keep it up to date: one changed page a while after you stop writing (only with Gemini and internet)
+let hwT = 0;
+function hwSoon() { clearTimeout(hwT); hwT = setTimeout(() => { let k = ''; try { k = Q.aiKey(); } catch (e) {} if (k && navigator.onLine && document.visibilityState === 'visible') indexHandwriting(false); }, 45000); }
+const _save = save; save = function () { _save(); hwSoon(); };
+
+// ---------- locked notebooks open only with the fingerprint ----------
+function lockScreen() {
+  const d = mk('div', 'lockv', document.body);
+  mk('div', 'lockic', d, '🔒');
+  mk('h3', '', d, meta.title);
+  mk('p', '', d, 'هذا الدفتر مقفل. افتحه ببصمتك.');
+  const b = mk('button', 'lockb', d, 'افتح بالبصمة'); b.type = 'button';
+  const back = mk('button', 'lockb s', d, 'رجوع'); back.type = 'button'; back.onclick = () => Q.home();
+  window.qUnlocked = (x, ok) => { if (x !== id) return; if (ok) location.reload(); else d.querySelector('p').textContent = 'ما انفتح. جرب مرة ثانية.'; };
+  b.onclick = () => Q.unlock(id);
+  setTimeout(() => b.click(), 150);
+}
+
 if (!meta) {
   $('loading').textContent = 'ما لقيت هذا الملف.';
+} else if (meta.locked && !(Q.isUnlocked && Q.isUnlocked(id))) {
+  $('loading').textContent = ''; document.body.classList.add('locked'); lockScreen();
 } else {
   document.title = meta.title;
   if (!embed) renderTabs(); placeBar(); setEye(true); ui();

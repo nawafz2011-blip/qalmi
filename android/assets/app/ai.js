@@ -134,6 +134,7 @@ const css = `
 .aip .log{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px;user-select:text;-webkit-user-select:text}
 .aip .m{max-width:94%;padding:9px 12px;border-radius:14px;font-size:15px;line-height:1.75;word-wrap:break-word}
 .aip .m.u{align-self:flex-start;max-width:80%;background:#7c3aed;color:#fff;border-bottom-right-radius:4px}
+.aip .spk{all:unset;cursor:pointer;display:inline-block;margin-top:8px;padding:6px 14px;border-radius:99px;background:var(--surface);font-size:14px;font-weight:600;color:var(--accent)}
 .aip .m.a{align-self:flex-end;background:var(--chip);border-bottom-left-radius:4px;width:94%;box-sizing:border-box}
 .aip .m.e{background:#fde8e8;color:#9b1c1c}
 .aip .m img.shot{width:100%;border-radius:8px;display:block;margin-top:6px}
@@ -199,7 +200,7 @@ function toggle(v) {
   const sc = document.getElementById('sc'), wide = innerWidth > 900;
   document.body.classList.toggle('ai-on', open);
   if (sc) { sc.style.right = open && wide ? '390px' : ''; try { N().onLayout(); } catch (e) {} }
-  if (open) { paintEng(); if (engine() === 'none') showSet(true); }
+  if (open) { paintEng(); if (engine() === 'none') showSet(true); } else stopSpeech();
 }
 btn.onclick = () => toggle(); xb.onclick = () => toggle(false);
 gear.onclick = () => showSet(!S.classList.contains('on'));
@@ -424,11 +425,56 @@ async function ask(prompt, o = {}) {
     if (o.onDone) { hist.push({ role: 'model', text: reply }); o.onDone(reply, a); return; }
     paint(reply);
     hist.push({ role: 'model', text: reply });
+    speakBtn(a, reply);
     const pg = hist[0].pages; if (pg && pg.length) el('div', 'src', a, (eng === 'gemini' ? 'Gemini' : 'بدون نت') + ' · من صفحات الكتاب ' + pg.map(i => ar(i + 1)).join('، '));
   } catch (e) {
     if (e.name === 'AbortError' || ctl.signal.aborted) { a.innerHTML += '<p><i>— وقفت —</i></p>'; hist.pop(); }
     else { a.classList.add('e'); a.textContent = !navigator.onLine && eng === 'gemini' ? 'ما فيه نت. حمّل العقل اللي بدون نت من ⚙.' : (e.message || String(e)); hist.pop(); }
   } finally { setBusy(false); ctl = null; paintEng(); }
+}
+
+// ---------- the assistant reads its answer out loud (Android voice, or Gemini's voice if the tablet has no Arabic) ----------
+function plainForSpeech(t) {
+  return t.replace(/```[\s\S]*?(```|$)/g, ' ').replace(/^\s*\|[\s:\-|]+\|\s*$/gm, '').replace(/\|/g, '، ')
+    .replace(/[#*_`>]+/g, '').replace(/^\s*[-•]\s+/gm, '').replace(/\$+/g, '').replace(/\n{2,}/g, '\n').trim();
+}
+let spk = null;   // { btn, ctx, src }
+function spkReset() { if (spk && spk.btn) spk.btn.textContent = '🔊 اسمع'; if (spk && spk.src) try { spk.src.stop(); } catch (e) {} spk = null; }
+function stopSpeech() { try { Q.stopSpeak && Q.stopSpeak(); } catch (e) {} try { speechSynthesis.cancel(); } catch (e) {} spkReset(); }
+window.qTts = st => {
+  if (!spk) return;
+  if (st === 'start') spk.btn.textContent = '⏹ وقّف';
+  else if (st === 'done') { if (!spk.gem) spkReset(); }
+  else if (st === 'nolang') geminiVoice(spk.text);
+};
+async function geminiVoice(text) {
+  const s = spk; if (!s) return;
+  if (!key() || !navigator.onLine) { spkReset(); bubble('a e', 'التابلت ما فيه صوت عربي. نزّل «محرك تحويل النص إلى كلام» من متجر التطبيقات، أو فعّل Gemini عشان يقرأ لك بصوته.'); return; }
+  s.gem = true; s.btn.textContent = '⏳ يجهّز الصوت…';
+  try {
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key() },
+      body: JSON.stringify({ contents: [{ parts: [{ text: 'اقرأ بصوت معلّم هادي وواضح: ' + text.slice(0, 2500) }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } } } })
+    });
+    if (!r.ok) throw new Error(r.status);
+    const j = await r.json(), part = j.candidates[0].content.parts.find(p => p.inlineData || p.inline_data), d = (part.inlineData || part.inline_data).data;
+    if (spk !== s) return;
+    const bin = atob(d), n = bin.length >> 1, ctx = new AudioContext({ sampleRate: 24000 }), buf = ctx.createBuffer(1, n, 24000), ch = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) { const v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); ch[i] = (v > 32767 ? v - 65536 : v) / 32768; }
+    const src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination); src.onended = () => { if (spk === s) spkReset(); ctx.close(); };
+    s.src = src; src.start(); s.btn.textContent = '⏹ وقّف';
+  } catch (e) { if (spk === s) { spkReset(); bubble('a e', 'ما قدرت أقرأها بصوت الحين. جرب بعد شوي.'); } }
+}
+function speakBtn(a, reply) {
+  const b = el('button', 'spk', a, '🔊 اسمع'); b.type = 'button';
+  b.onclick = () => {
+    const mine = spk && spk.btn === b; stopSpeech(); if (mine) return;
+    const text = plainForSpeech(reply); if (!text) return;
+    spk = { btn: b, text }; b.textContent = '⏳';
+    if (Q.speak) Q.speak(text);
+    else if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(text); u.lang = 'ar-SA'; u.onstart = () => qTts('start'); u.onend = () => qTts('done'); speechSynthesis.speak(u); }
+    else geminiVoice(text);
+  };
 }
 
 // ---------- quick buttons ----------

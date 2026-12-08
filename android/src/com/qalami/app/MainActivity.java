@@ -467,6 +467,94 @@ public class MainActivity extends Activity {
         web.saveState(out);
     }
 
+    // ---------- fingerprint lock for private notebooks ----------
+    final java.util.Set<String> unlocked = new java.util.HashSet<>();
+    static final int UNLOCK = 91;
+    String unlockId;
+
+    void unlockDone(String id, boolean ok) {
+        if (ok) unlocked.add(id);
+        web.evaluateJavascript("window.qUnlocked&&window.qUnlocked(" + org.json.JSONObject.quote(id) + "," + ok + ")", null);
+    }
+
+    void askUnlock(String id) {
+        if (unlocked.contains(id)) { unlockDone(id, true); return; }
+        android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+        if (km == null || !km.isDeviceSecure()) {
+            toast("حط قفل للجهاز (بصمة أو رمز) من الإعدادات عشان تقفل الدفاتر");
+            unlockDone(id, true); return;
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            try {
+                android.hardware.biometrics.BiometricPrompt.Builder b = new android.hardware.biometrics.BiometricPrompt.Builder(this)
+                    .setTitle("افتح الدفتر المقفل").setSubtitle("حط إصبعك على البصمة");
+                final boolean cred = android.os.Build.VERSION.SDK_INT >= 29;
+                if (cred) b.setDeviceCredentialAllowed(true);
+                else b.setNegativeButton("إلغاء", getMainExecutor(), (d, w) -> unlockDone(id, false));
+                b.build().authenticate(new android.os.CancellationSignal(), getMainExecutor(), new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                    @Override public void onAuthenticationSucceeded(android.hardware.biometrics.BiometricPrompt.AuthenticationResult r) { unlockDone(id, true); }
+                    @Override public void onAuthenticationError(int code, CharSequence msg) { unlockDone(id, false); }
+                });
+                return;
+            } catch (Exception e) { /* fall back to the lock screen below */ }
+        }
+        Intent i = km.createConfirmDeviceCredentialIntent("افتح الدفتر المقفل", "");
+        if (i == null) { unlockDone(id, true); return; }
+        unlockId = id;
+        try { startActivityForResult(i, UNLOCK); } catch (Exception e) { unlockDone(id, false); }
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        // leaving the app locks private notebooks again (sharing sheets don't count: the note stays open)
+        if (!isChangingConfigurations()) unlocked.clear();
+        if (tts != null) tts.stop();
+    }
+
+    // ---------- the assistant reads its answer out loud ----------
+    android.speech.tts.TextToSpeech tts;
+    boolean ttsReady;
+    String ttsPending;
+
+    void ttsEvent(String state) { if (web != null) web.evaluateJavascript("window.qTts&&window.qTts('" + state + "')", null); }
+
+    void say(String text) {
+        if (tts == null) {
+            ttsPending = text;
+            tts = new android.speech.tts.TextToSpeech(this, st -> runOnUiThread(() -> {
+                if (st != android.speech.tts.TextToSpeech.SUCCESS) { ttsEvent("nolang"); tts = null; return; }
+                int r = tts.setLanguage(new java.util.Locale("ar", "SA"));
+                if (r < 0) r = tts.setLanguage(new java.util.Locale("ar"));
+                ttsReady = r >= 0;
+                tts.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener() {
+                    @Override public void onStart(String u) { runOnUiThread(() -> ttsEvent("start")); }
+                    @Override public void onDone(String u) { runOnUiThread(() -> ttsEvent("done")); }
+                    @Override public void onError(String u) { runOnUiThread(() -> ttsEvent("done")); }
+                });
+                String p = ttsPending; ttsPending = null;
+                if (p != null) say(p);
+            }));
+            return;
+        }
+        if (!ttsReady) { ttsEvent("nolang"); return; }
+        tts.stop();
+        // long answers are spoken in pieces (the engine has a length limit)
+        int max = Math.max(500, android.speech.tts.TextToSpeech.getMaxSpeechInputLength() - 100), n = 0;
+        for (int i = 0; i < text.length(); ) {
+            int e = Math.min(text.length(), i + max);
+            if (e < text.length()) { int cut = Math.max(text.lastIndexOf('.', e), Math.max(text.lastIndexOf('\n', e), text.lastIndexOf('،', e))); if (cut > i + 50) e = cut + 1; }
+            tts.speak(text.substring(i, e), n == 0 ? android.speech.tts.TextToSpeech.QUEUE_FLUSH : android.speech.tts.TextToSpeech.QUEUE_ADD, null, "q" + n);
+            n++; i = e;
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (tts != null) tts.shutdown();
+        super.onDestroy();
+    }
+
     private android.webkit.PermissionRequest camReq;
     private String camRes;
     @Override
@@ -481,6 +569,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
+        if (req == UNLOCK) { if (unlockId != null) unlockDone(unlockId, res == RESULT_OK); unlockId = null; return; }
         if (req == PICK && fileCb != null) {
             fileCb.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data));
             fileCb = null;
@@ -685,8 +774,16 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public void setProp(String id, String key, String val) {
             if (!onApp || val == null || val.length() > 40) return;
-            if (key.equals("paper") || key.equals("bg") || key.equals("cover")) lib.update(id, key, val);
+            if (key.equals("paper") || key.equals("bg") || key.equals("cover") || key.equals("folder")) lib.update(id, key, val);
+            // a lock can be put on any time, but only taken off right after the owner's fingerprint opened it
+            if (key.equals("locked") && (val.equals("1") || unlocked.contains(id))) lib.update(id, key, val);
         }
+
+        @JavascriptInterface public boolean isUnlocked(String id) { return onApp && unlocked.contains(id); }
+        @JavascriptInterface public void unlock(String id) { if (onApp) runOnUiThread(() -> askUnlock(id)); }
+
+        @JavascriptInterface public void speak(String text) { if (onApp) runOnUiThread(() -> say(text)); }
+        @JavascriptInterface public void stopSpeak() { if (onApp) runOnUiThread(() -> { if (tts != null) tts.stop(); }); }
 
         @JavascriptInterface public void exportPart(String title, String b64, boolean first, boolean done) { filePart(title, "pdf", b64, first, done); }
         @JavascriptInterface public void filePart(String title, String ext, String b64, boolean first, boolean done) {

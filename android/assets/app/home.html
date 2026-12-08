@@ -102,7 +102,37 @@ h2 span{flex:1}
 .hw .hwt{flex:1;display:flex;flex-direction:column;gap:3px}.hw b{font-size:16px}.hw.done b{text-decoration:line-through;color:var(--soft)}
 .hw .due{font-size:13px;color:var(--soft)}.hw .due.late{color:#dc2626;font-weight:700}.hw .due.today{color:#ea580c;font-weight:700}.hw .due.soon{color:var(--accent);font-weight:700}
 .hw .del{all:unset;cursor:pointer;color:var(--soft);width:32px;height:32px;display:grid;place-items:center;border-radius:8px}
+.fhead{display:flex;align-items:center;justify-content:space-between;padding:16px 12px 4px;color:var(--soft);font-size:13px;font-weight:700}
+#folders{display:flex;flex-direction:column;gap:2px;overflow-y:auto;max-height:34vh}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;flex:none}
+.fnav span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fchips{display:flex;flex-wrap:wrap;gap:8px}
+.fchips button{all:unset;cursor:pointer;display:flex;align-items:center;gap:6px;height:38px;padding:0 14px;border-radius:99px;background:var(--chip);font-weight:600;font-size:14px}
+.fchips button.on{background:var(--accent);color:#fff}
+.lockt{all:unset;cursor:pointer;display:block;margin-top:16px;padding:12px 14px;border-radius:14px;background:var(--chip);font-weight:700;text-align:center;width:100%;box-sizing:border-box}
+.ftag{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--c);max-width:100%;overflow:hidden;white-space:nowrap}
+.cv .lockb{position:absolute;inset:0;display:grid;place-items:center;font-size:34px;background:rgba(22,26,43,.55);z-index:2}
+.nowc{display:flex;gap:16px;align-items:center;border-radius:20px;padding:16px 18px;margin:0 0 16px;cursor:pointer;background:var(--surface);border:2px solid var(--c);box-shadow:0 2px 10px rgba(16,24,64,.04)}
+.nowc h3{margin:0;font-size:20px;color:var(--c)}.nowc p{margin:0 0 2px;color:var(--soft);font-size:14px}
+.nowc .go{margin-inline-start:auto;background:var(--c);color:#fff;border-radius:12px;padding:10px 16px;font-weight:700;white-space:nowrap}
+.nowdot{width:14px;height:14px;border-radius:50%;background:var(--c);flex:none;animation:nowp 1.6s infinite}
+@keyframes nowp{50%{box-shadow:0 0 0 8px transparent}0%{box-shadow:0 0 0 0 var(--c)}}
+.found{margin-top:30px}
+#foundList{display:flex;flex-direction:column;gap:8px}
+.fres{all:unset;box-sizing:border-box;cursor:pointer;display:block;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.fres b{display:block;color:var(--accent);font-size:14px;margin-bottom:3px}.fres span{font-size:15px;line-height:1.5}
+.ttset{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:14px;color:var(--soft);font-size:14px;font-weight:600}
+.ttset input{width:70px;height:38px;margin-inline-start:6px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);text-align:center;font:inherit}
+.ttwrap{overflow-x:auto}
+.ttwrap table{border-collapse:separate;border-spacing:6px;min-width:640px;width:100%}
+.ttwrap th{font-size:13px;color:var(--soft);font-weight:700;white-space:nowrap}
+.ttwrap th input{display:block;margin:4px auto 0;border:0;background:transparent;color:var(--soft);font:12px var(--font);text-align:center;width:84px}
+.ttwrap td button{all:unset;box-sizing:border-box;cursor:pointer;width:100%;height:52px;border-radius:12px;background:var(--surface);border:1px solid var(--line);display:grid;place-items:center;font-weight:700;font-size:14px;color:var(--soft);text-align:center;padding:0 4px;overflow:hidden}
+.ttmenu{max-height:60vh;overflow-y:auto}
+.ttmenu button{height:46px}
 @media (max-width:760px){
+ #folders{flex-direction:row;max-height:none;overflow:visible}
+ .fhead{padding:0 6px;flex:none}
  .app{grid-template-columns:1fr}
  .side{position:sticky;height:auto;flex-direction:row;padding:10px;z-index:5;overflow-x:auto;border-left:0;border-bottom:1px solid var(--line)}
  .brand,.side .grow,.side small{display:none}
@@ -120,7 +150,10 @@ h2 span{flex:1}
  <button class="nav" data-f="pdf"><svg class="i" viewBox="0 0 24 24"><path d="M4 5c3-1.5 5.5-1.5 8 0 2.5-1.5 5-1.5 8 0v14c-3-1.5-5.5-1.5-8 0-2.5-1.5-5-1.5-8 0zM12 5v14"/></svg>الكتب<em id="nPdf"></em></button>
  <button class="nav" data-f="sites"><svg class="i" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18zM3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9S9.5 5.5 12 3z"/></svg>المواقع</button>
  <button class="nav" data-f="hw"><svg class="i" viewBox="0 0 24 24"><path d="M9 5h10M9 12h10M9 19h10M4 5l1 1 2-2M4 12l1 1 2-2M4 19l1 1 2-2"/></svg>واجباتي<em id="nHw"></em></button>
+ <button class="nav" data-f="tt"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v15H4zM4 10h16M9 10v10M14 10v10M8 3v4M16 3v4"/></svg>جدول الحصص</button>
  <button class="nav" data-f="mac"><svg class="i" viewBox="0 0 24 24"><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></svg>شاشة الماك</button>
+ <div class="fhead"><span>موادي</span><button class="link" id="addF">＋ مادة</button></div>
+ <div id="folders"></div>
  <div class="grow"></div>
  <button class="nav" id="themeB"><svg class="i" viewBox="0 0 24 24"><path id="themeP" d=""/></svg><span id="themeT"></span></button>
  <small><span id="ver"></span> · <button class="link" id="upd">تحقق من التحديث</button></small>
@@ -133,9 +166,11 @@ h2 span{flex:1}
  <div id="viewLib">
   <h1 class="hello" id="hello"></h1>
   <p class="sub" id="subt"></p>
+  <div class="nowc hide" id="nowc"></div>
   <div class="cont hide" id="cont"></div>
-  <h2><span id="libH">ملاحظاتي</span><button class="sort" id="sortB"></button></h2>
+  <h2><span id="libH">ملاحظاتي</span><button class="sort hide" id="editF">تعديل المادة</button><button class="sort" id="sortB"></button></h2>
   <div class="grid" id="lib"></div>
+  <div class="found hide" id="found"><h2><span>داخل ملاحظاتك</span></h2><p class="sub" id="foundInfo"></p><div id="foundList"></div></div>
  </div>
  <div id="viewSites" class="hide sec">
   <h2><span>مواقعي المحفوظة</span></h2>
@@ -151,6 +186,12 @@ h2 span{flex:1}
   </form>
   <p class="sub">بذكّرك بإشعار الساعة ٧ مساءً قبل موعد التسليم بيوم.</p>
   <div id="hwList"></div>
+ </div>
+ <div id="viewTt" class="hide sec">
+  <h2><span>جدول الحصص</span></h2>
+  <p class="sub">اضغط على أي حصة واختر مادتها. وقت الحصة يفتح لك دفترها من الصفحة الرئيسية.</p>
+  <div class="ttset"><label>عدد الحصص <input id="ttN" type="number" min="1" max="8"></label><label>مدة الحصة (دقيقة) <input id="ttLen" type="number" min="20" max="120"></label></div>
+  <div class="ttwrap" id="tt"></div>
  </div>
  <div id="viewMac" class="hide sec">
   <div class="mac" id="mac"><svg class="i" viewBox="0 0 24 24"><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></svg><div><h3>شاشة الماك</h3><p>تحكّم بالماك باللمس واكتب فوق شاشته بالقلم.</p></div></div>
@@ -170,6 +211,7 @@ h2 span{flex:1}
  <input id="nbTitle" placeholder="اسم الدفتر، مثل: رياضيات" maxlength="60">
  <label>لون الغلاف</label>
  <div class="colors" id="colors"></div>
+ <label>المادة</label><div class="fchips" id="nbFolder"></div>
  <label>نوع الورق</label>
  <div class="papers" id="papers">
   <button type="button" class="p-lined on" data-p="lined"><i></i>مسطّر</button>
@@ -181,10 +223,21 @@ h2 span{flex:1}
  <div class="row"><button class="btn" id="nbMake">سوّ الدفتر</button><button class="btn s" id="nbCancel">إلغاء</button></div>
 </div></div>
 
+<div class="sheet" id="fSheet"><div class="box">
+ <h3 id="fTitle">مادة جديدة</h3>
+ <input id="fName" placeholder="اسم المادة، مثل: رياضيات" maxlength="30">
+ <label>اللون</label>
+ <div class="colors" id="fColors"></div>
+ <div class="row"><button class="btn" id="fSave">احفظ</button><button class="btn s hide" id="fDel">حذف المادة</button><button class="btn s" id="fCancel">إلغاء</button></div>
+</div></div>
+<div class="menu ttmenu" id="ttMenu"></div>
+
 <div class="sheet" id="itemSheet"><div class="box">
  <h3 id="itTitle"></h3>
  <input id="itName" maxlength="80" aria-label="الاسم">
  <div id="itColorsW"><label>لون الغلاف</label><div class="colors" id="itColors"></div></div>
+ <label>المادة</label><div class="fchips" id="itFolder"></div>
+ <button class="lockt" id="itLock" type="button"></button>
  <div class="row"><button class="btn" id="itSave">احفظ</button><button class="btn s" id="itDel">حذف</button><button class="btn s" id="itClose">إغلاق</button></div>
 </div></div>
 
@@ -199,6 +252,7 @@ const cover=it=>it.cover||COVERS[[...String(it.id)].reduce((a,c)=>a+c.charCodeAt
 let items=[],filter='all',sortBy=localStorage.getItem('qalami:sort')||'opened';
 function ago(t){if(!t)return'';const d=(Date.now()-t)/864e5;if(d<1)return'اليوم';if(d<2)return'أمس';if(d<7)return'قبل '+ar(Math.floor(d))+' أيام';return new Date(t).toLocaleDateString('ar-SA-u-ca-gregory',{day:'numeric',month:'short'})}
 function cvHtml(it){
+ if(it.locked)return '<div class="cv '+(it.type==='notebook'?'nb" style="--c:'+esc(cover(it))+'"':'pdf"')+'>'+(it.type==='notebook'?'<div class="lbl">'+esc(it.title)+'</div>':'')+'<div class="lockb">🔒</div></div>';
  if(it.type==='notebook')return '<div class="cv nb" style="--c:'+esc(cover(it))+'"><div class="lbl">'+esc(it.title)+'</div></div>';
  const th=localStorage.getItem('qalami:thumb:'+it.id);
  return '<div class="cv pdf" data-th="'+esc(it.id)+'">'+(th?'<img src="'+th+'" alt="">':'<div class="ph">PDF</div>')+'<span class="badge">PDF</span></div>';
@@ -215,15 +269,16 @@ function render(){
   c.onclick=()=>Q.openDoc(last.id)}
  else c.classList.add('hide');
  const q=$('q').value.trim().toLowerCase();
- let list=items.filter(x=>(filter==='all'||x.type===filter)&&(!q||String(x.title).toLowerCase().includes(q)));
+ const fid=filter.startsWith('f:')?filter.slice(2):null,fo=fid&&fById(fid);
+ let list=items.filter(x=>(filter==='all'||x.type===filter||(fid&&x.folder===fid))&&(!q||String(x.title).toLowerCase().includes(q)));
  list.sort(sortBy==='title'?(a,b)=>String(a.title).localeCompare(b.title,'ar'):(a,b)=>(b.opened||0)-(a.opened||0));
  $('sortB').textContent=sortBy==='title'?'ترتيب: بالاسم':'ترتيب: آخر فتح';
- $('libH').textContent=filter==='notebook'?'الدفاتر':filter==='pdf'?'الكتب':'ملاحظاتي';
+ $('libH').textContent=fo?fo.n:filter==='notebook'?'الدفاتر':filter==='pdf'?'الكتب':'ملاحظاتي';$('editF').classList.toggle('hide',!fo);
  let html=filter!=='pdf'&&!q?'<div class="card newc" data-new="1"><div class="cv"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div><div class="t" style="color:var(--accent)">دفتر جديد</div></div>':'';
- html+=list.map(it=>'<div class="card" data-o="'+esc(it.id)+'">'+cvHtml(it)+'<div class="t">'+esc(it.title)+'</div><div class="m"><span>'+(it.type==='notebook'?ar(it.pages||1)+' صفحة':'كتاب')+(it.opened?' · '+ago(it.opened):'')+'</span><button class="more" data-m="'+esc(it.id)+'" aria-label="خيارات"><svg class="i" viewBox="0 0 24 24"><path d="M6 12h.01M12 12h.01M18 12h.01"/></svg></button></div></div>').join('');
- if(!list.length&&(q||filter==='pdf'))html+='<p class="empty">'+(q?'ما لقيت شي بهالاسم. اضغط إدخال عشان تفتحه كموقع.':'ما فيه كتب. نزّل كتابك من مدرستي أو استورد PDF.')+'</p>';
+ html+=list.map(it=>'<div class="card" data-o="'+esc(it.id)+'">'+cvHtml(it)+'<div class="t">'+esc(it.title)+'</div>'+((f=>f?'<span class="ftag" style="--c:'+esc(f.c)+'"><i class="dot" style="background:'+esc(f.c)+'"></i>'+esc(f.n)+'</span>':'')(fById(it.folder)))+'<div class="m"><span>'+(it.type==='notebook'?ar(it.pages||1)+' صفحة':'كتاب')+(it.opened?' · '+ago(it.opened):'')+'</span><button class="more" data-m="'+esc(it.id)+'" aria-label="خيارات"><svg class="i" viewBox="0 0 24 24"><path d="M6 12h.01M12 12h.01M18 12h.01"/></svg></button></div></div>').join('');
+ if(!list.length&&(q||filter==='pdf'))html+='<p class="empty">'+(q?'ما فيه ملف بهالاسم.':'ما فيه كتب. نزّل كتابك من مدرستي أو استورد PDF.')+'</p>';
  $('lib').innerHTML=html;
- thumbs();
+ thumbs();renderFolders();nowCard();
 }
 let thBusy=false;
 async function thumbs(){
@@ -249,13 +304,15 @@ $('lib').addEventListener('click',e=>{
  const o=e.target.closest('[data-o]');if(o)Q.openDoc(o.dataset.o);
 });
 $('sortB').onclick=()=>{sortBy=sortBy==='title'?'opened':'title';localStorage.setItem('qalami:sort',sortBy);render()};
+function showView(v){$('viewLib').classList.toggle('hide',v!=='lib');$('viewSites').classList.toggle('hide',v!=='sites');$('viewMac').classList.toggle('hide',v!=='mac');$('viewHw').classList.toggle('hide',v!=='hw');$('viewTt').classList.toggle('hide',v!=='tt')}
 document.querySelectorAll('.nav[data-f]').forEach(b=>b.onclick=()=>{
- document.querySelectorAll('.nav[data-f]').forEach(x=>x.classList.toggle('on',x===b));
- const f=b.dataset.f;$('viewLib').classList.toggle('hide',f==='sites'||f==='mac'||f==='hw');$('viewSites').classList.toggle('hide',f!=='sites');$('viewMac').classList.toggle('hide',f!=='mac');$('viewHw').classList.toggle('hide',f!=='hw');if(f==='hw')renderHw();
- if(f!=='sites'&&f!=='mac'&&f!=='hw'){filter=f;render()}
+ document.querySelectorAll('.nav').forEach(x=>x.classList.toggle('on',x===b));
+ const f=b.dataset.f,v=['sites','mac','hw','tt'].includes(f)?f:'lib';showView(v);if(f==='hw')renderHw();if(f==='tt')renderTt();
+ if(v==='lib'){filter=f;render()}
 });
-$('q').addEventListener('input',render);
-$('q').addEventListener('keydown',e=>{if(e.key==='Enter'){const v=$('q').value.trim();if(v&&!items.some(x=>String(x.title).toLowerCase().includes(v.toLowerCase())))Q.open(v)}});
+$('q').addEventListener('input',()=>{render();clearTimeout(sT);sT=setTimeout(deepSearch,350)});
+// a web address opens as a site; anything else is searched inside your notes
+$('q').addEventListener('keydown',e=>{if(e.key==='Enter'){const v=$('q').value.trim();if(/^https?:\/\//i.test(v)||/^[^\s]+\.[a-z]{2,}(\/|$)/i.test(v))Q.open(v);else{clearTimeout(sT);deepSearch()}}});
 const menu=$('addMenu');
 $('addB').onclick=e=>{e.stopPropagation();const r=$('addB').getBoundingClientRect();menu.classList.add('on');menu.style.top=(r.bottom+8)+'px';menu.style.left=Math.max(8,r.left)+'px'};
 document.addEventListener('click',e=>{if(!menu.contains(e.target))menu.classList.remove('on')});
@@ -264,17 +321,156 @@ $('mPdf').onclick=()=>{menu.classList.remove('on');Q.importPdf()};
 $('mWeb').onclick=()=>{menu.classList.remove('on');Q.open('https://schools.madrasati.sa')};
 let paper='lined',col=COVERS[0];
 function swatches(el,cur,fn){el.innerHTML=COVERS.map(c=>'<button style="background:'+c+'" data-c="'+c+'" class="'+(c===cur?'on':'')+'" aria-label="لون"></button>').join('');el.onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;fn(b.dataset.c);el.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))}}
-function openNew(){$('nbTitle').value='';col=COVERS[Math.floor(Math.random()*COVERS.length)];swatches($('colors'),col,c=>col=c);$('nbSheet').classList.add('on');setTimeout(()=>$('nbTitle').focus(),60)}
+let nbFolder='';
+function openNew(fid){nbFolder=typeof fid==='string'?fid:(filter.startsWith('f:')?filter.slice(2):'');folderChips($('nbFolder'),nbFolder,f=>nbFolder=f);$('nbTitle').value='';col=COVERS[Math.floor(Math.random()*COVERS.length)];swatches($('colors'),col,c=>col=c);$('nbSheet').classList.add('on');setTimeout(()=>$('nbTitle').focus(),60)}
 $('papers').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;paper=b.dataset.p;[...$('papers').children].forEach(x=>x.classList.toggle('on',x===b))};
 $('nbCancel').onclick=()=>$('nbSheet').classList.remove('on');
-$('nbMake').onclick=()=>{const id=Q.createNotebook($('nbTitle').value,paper);$('nbSheet').classList.remove('on');if(id){try{Q.setProp(id,'cover',col)}catch(e){}Q.openDoc(id)}};
+$('nbMake').onclick=()=>{const id=Q.createNotebook($('nbTitle').value,paper);$('nbSheet').classList.remove('on');if(id){try{Q.setProp(id,'cover',col);if(nbFolder)Q.setProp(id,'folder',nbFolder)}catch(e){}Q.openDoc(id)}};
 let cur=null,arm=0,itCol=null;
 function openItem(it){cur=it;arm=0;$('itTitle').textContent=it.title;$('itName').value=it.title;$('itDel').className='btn s';$('itDel').textContent='حذف';
- $('itColorsW').classList.toggle('hide',it.type!=='notebook');itCol=null;if(it.type==='notebook')swatches($('itColors'),cover(it),c=>itCol=c);$('itemSheet').classList.add('on')}
+ $('itColorsW').classList.toggle('hide',it.type!=='notebook');itCol=null;if(it.type==='notebook')swatches($('itColors'),cover(it),c=>itCol=c);
+ folderChips($('itFolder'),it.folder||'',f=>{try{Q.setProp(it.id,'folder',f)}catch(e){}render()});lockUi();$('itemSheet').classList.add('on')}
 $('itClose').onclick=()=>$('itemSheet').classList.remove('on');
 $('itSave').onclick=()=>{Q.rename(cur.id,$('itName').value);if(itCol)try{Q.setProp(cur.id,'cover',itCol)}catch(e){}$('itemSheet').classList.remove('on');render()};
 $('itDel').onclick=()=>{if(Date.now()-arm<3000){Q.remove(cur.id);localStorage.removeItem('qalami:thumb:'+cur.id);$('itemSheet').classList.remove('on');render();return}
  arm=Date.now();$('itDel').className='btn danger';$('itDel').textContent='متأكد؟'};
+// ---------- subjects (folders) ----------
+const FKEY='qalami:folders';
+const fLoad=()=>{try{return JSON.parse(localStorage.getItem(FKEY))||[]}catch(e){return[]}};
+const fSave=l=>{localStorage.setItem(FKEY,JSON.stringify(l));renderFolders()};
+const fById=id=>fLoad().find(f=>f.id===id);
+function renderFolders(){
+ const box=$('folders'),fs=fLoad();box.textContent='';
+ for(const f of fs){
+  const b=document.createElement('button');b.className='nav fnav'+(filter==='f:'+f.id?' on':'');b.dataset.fid=f.id;
+  b.innerHTML='<i class="dot" style="background:'+esc(f.c)+'"></i><span></span><em>'+ar(items.filter(x=>x.folder===f.id).length)+'</em>';
+  b.querySelector('span').textContent=f.n;
+  b.onclick=()=>{document.querySelectorAll('.nav').forEach(x=>x.classList.remove('on'));b.classList.add('on');showView('lib');filter='f:'+f.id;render()};
+  box.appendChild(b);
+ }
+}
+let fEdit=null,fCol=COVERS[0],fThen=null;
+function openFolder(f,then){fEdit=f||null;fThen=then||null;$('fTitle').textContent=f?'تعديل المادة':'مادة جديدة';$('fName').value=f?f.n:'';fCol=f?f.c:COVERS[fLoad().length%COVERS.length];
+ swatches($('fColors'),fCol,c=>fCol=c);$('fDel').classList.toggle('hide',!f);$('fDel').textContent='حذف المادة';$('fDel').className='btn s'+(f?'':' hide');fArm=0;$('fSheet').classList.add('on');setTimeout(()=>$('fName').focus(),60)}
+let fArm=0;
+$('fSave').onclick=()=>{const n=$('fName').value.trim();if(!n)return;const l=fLoad();let f;
+ if(fEdit){f=l.find(x=>x.id===fEdit.id);f.n=n;f.c=fCol}else{f={id:'f'+Date.now().toString(36),n,c:fCol};l.push(f)}
+ fSave(l);$('fSheet').classList.remove('on');const t=fThen;fThen=null;if(t)t(f);else render()};
+$('fCancel').onclick=()=>{$('fSheet').classList.remove('on');fThen=null};
+$('fDel').onclick=()=>{if(Date.now()-fArm>3000){fArm=Date.now();$('fDel').className='btn danger';$('fDel').textContent='متأكد؟ (الدفاتر ما تنحذف)';return}
+ const id=fEdit.id;fSave(fLoad().filter(x=>x.id!==id));items.filter(x=>x.folder===id).forEach(x=>{try{Q.setProp(x.id,'folder','')}catch(e){}});
+ if(filter==='f:'+id)filter='all';$('fSheet').classList.remove('on');render()};
+$('addF').onclick=()=>openFolder(null);
+$('editF').onclick=()=>{const f=fById(filter.slice(2));if(f)openFolder(f)};
+// subject chips inside the notebook sheets
+function folderChips(el,cur,fn){
+ const fs=fLoad();el.innerHTML='<button data-f="" class="'+(cur?'':'on')+'">بدون</button>'+fs.map(f=>'<button data-f="'+esc(f.id)+'" class="'+(f.id===cur?'on':'')+'"><i class="dot" style="background:'+esc(f.c)+'"></i>'+esc(f.n)+'</button>').join('')+'<button data-f="+">＋ مادة</button>';
+ el.onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;
+  if(b.dataset.f==='+'){const keep=$('nbSheet').classList.contains('on')?'nb':'it';openFolder(null,f=>{fn(f.id);folderChips(el,f.id,fn);if(keep==='it')render()});return}
+  fn(b.dataset.f);el.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))};
+}
+
+// ---------- class timetable: opens the notebook of the class you are in now ----------
+const TKEY='qalami:tt',DAYS=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس'];
+const ORD=['الأولى','الثانية','الثالثة','الرابعة','الخامسة','السادسة','السابعة','الثامنة'];
+function ttLoad(){let t=null;try{t=JSON.parse(localStorage.getItem(TKEY))}catch(e){}
+ if(!t)t={n:7,len:45,times:['07:00','07:45','08:30','09:35','10:20','11:05','11:50'],days:{}};return t}
+const ttSave=t=>{localStorage.setItem(TKEY,JSON.stringify(t));nowCard()};
+const mins=s=>{const[a,b]=String(s||'0:0').split(':');return(+a)*60+(+b)};
+function renderTt(){
+ const t=ttLoad(),fs=fLoad(),g=$('tt');
+ let h='<table><tr><th></th>';
+ for(let p=0;p<t.n;p++)h+='<th>'+(ORD[p]||ar(p+1))+'<input type="time" data-time="'+p+'" value="'+esc(t.times[p]||'')+'"></th>';
+ h+='</tr>';
+ DAYS.forEach((d,di)=>{h+='<tr><th>'+d+'</th>';for(let p=0;p<t.n;p++){const f=fs.find(x=>x.id===((t.days[di]||[])[p]));
+  h+='<td><button data-c="'+di+','+p+'"'+(f?' style="background:'+esc(f.c)+';color:#fff"':'')+'>'+(f?esc(f.n):'＋')+'</button></td>'}h+='</tr>'});
+ g.innerHTML=h+'</table>';
+ $('ttN').value=t.n;$('ttLen').value=t.len;
+ if(!fs.length)g.insertAdjacentHTML('beforeend','<p class="sub" style="margin-top:12px">سوّ موادك أول من «＋ مادة» في القائمة، بعدين اضغط على أي حصة.</p>');
+}
+$('tt').addEventListener('change',e=>{const i=e.target.dataset.time;if(i==null)return;const t=ttLoad();t.times[+i]=e.target.value;ttSave(t)});
+$('tt').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;e.stopPropagation();
+ const[di,p]=b.dataset.c.split(',').map(Number),fs=fLoad(),r=b.getBoundingClientRect();
+ const m=$('ttMenu');m.innerHTML=fs.map(f=>'<button data-s="'+esc(f.id)+'"><i class="dot" style="background:'+esc(f.c)+'"></i>'+esc(f.n)+'</button>').join('')+'<button data-s="">فراغ</button><button data-s="+">＋ مادة جديدة</button>';
+ m.classList.add('on');m.style.top=Math.min(innerHeight-m.offsetHeight-8,r.bottom+4)+'px';m.style.left=Math.max(8,Math.min(innerWidth-m.offsetWidth-8,r.left))+'px';
+ const set=fid=>{const t=ttLoad();(t.days[di]=t.days[di]||[])[p]=fid;ttSave(t);renderTt()};
+ m.onclick=ev=>{const s=ev.target.closest('[data-s]');if(!s)return;m.classList.remove('on');if(s.dataset.s==='+')openFolder(null,f=>set(f.id));else set(s.dataset.s)};
+});
+document.addEventListener('click',e=>{if(!$('ttMenu').contains(e.target))$('ttMenu').classList.remove('on')});
+$('ttN').onchange=()=>{const t=ttLoad();t.n=Math.max(1,Math.min(8,+$('ttN').value||7));while(t.times.length<t.n)t.times.push(t.times.length?(()=>{const m=mins(t.times[t.times.length-1])+t.len;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')})():'07:00');ttSave(t);renderTt()};
+$('ttLen').onchange=()=>{const t=ttLoad();t.len=Math.max(20,Math.min(120,+$('ttLen').value||45));ttSave(t)};
+function classNow(){
+ const t=ttLoad(),d=new Date(),di=d.getDay();if(di>4)return null;
+ const now=d.getHours()*60+d.getMinutes(),row=t.days[di]||[];
+ for(let p=0;p<t.n;p++){const s=mins(t.times[p]);if(row[p]&&now>=s-5&&now<s+t.len)return{p,fid:row[p],now:true}}
+ for(let p=0;p<t.n;p++){const s=mins(t.times[p]);if(row[p]&&now<s&&s-now<=60)return{p,fid:row[p],now:false,in:s-now}}
+ return null;
+}
+function nowCard(){
+ const c=$('nowc'),k=classNow(),f=k&&fById(k.fid);
+ if(!f||filter!=='all'||$('q').value){c.classList.add('hide');return}
+ const docs=items.filter(x=>x.folder===f.id).sort((a,b)=>(b.opened||0)-(a.opened||0));
+ c.classList.remove('hide');c.style.setProperty('--c',f.c);
+ c.innerHTML='<span class="nowdot"></span><div><p>'+(k.now?'الحين: الحصة '+ORD[k.p]:'بعد '+ar(k.in)+' دقيقة: الحصة '+ORD[k.p])+'</p><h3></h3></div><span class="go">'+(docs.length?'افتح دفترها':'سوّ دفتر لها')+'</span>';
+ c.querySelector('h3').textContent=f.n;
+ c.onclick=()=>{if(docs.length)Q.openDoc(docs[0].id);else{openNew(f.id);$('nbTitle').value=f.n}};
+}
+setInterval(()=>{if(!document.hidden)nowCard()},60000);
+
+// ---------- search inside every notebook and book ----------
+const norm=s=>String(s||'').normalize('NFKC').replace(/[ً-ٰٟـ]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).toLowerCase();
+function fixArabic(t){
+ return t.normalize('NFKC').split('\n').map(l=>{
+  const w=l.trim().split(/\s+/);
+  if(w.length>3&&w.filter(x=>x.length===1&&/[؀-ۿ]/.test(x)).length>w.length*0.4)l=l.replace(/(?<=[؀-ۿ]) (?=[؀-ۿ])/g,'');
+  const words=l.split(/\s+/),fw=words.filter(x=>/^(ال|و|ب|ل)/.test(x)).length,bw=words.filter(x=>/(لا|و|ب|ل)$/.test(x)&&!/^ال/.test(x)).length;
+  if(bw>fw+1||(/لا$/.test(words[words.length-1]||'')&&words.filter(x=>/لا$/.test(x)).length>words.filter(x=>/^ال/.test(x)).length))l=[...l].reverse().join('').replace(/[0-9٠-٩.,]+/g,d=>[...d].reverse().join(''));
+  return l}).join('\n');
+}
+const pdfText={};   // id -> [page texts], kept while the home page is open
+async function bookPages(id,onPage){
+ if(pdfText[id])return pdfText[id];
+ pdfjsLib.GlobalWorkerOptions.workerSrc='pdfjs/pdf.worker.min.js';
+ const d=await pdfjsLib.getDocument({url:'/doc/'+id+'/doc.pdf',isEvalSupported:false}).promise,out=[];
+ for(let i=1;i<=d.numPages;i++){const tc=await(await d.getPage(i)).getTextContent();out.push(fixArabic(tc.items.map(x=>x.str+(x.hasEOL?'\n':' ')).join('')));if(onPage&&i%15===0)onPage(i,d.numPages)}
+ d.destroy();return pdfText[id]=out;
+}
+let sJob=0,sFound=0;
+async function deepSearch(){
+ const raw=$('q').value.trim(),q=norm(raw),my=++sJob,box=$('found'),list=$('foundList');
+ sFound=0;list.textContent='';
+ if(q.length<2){box.classList.add('hide');return}
+ box.classList.remove('hide');$('foundInfo').textContent='أدوّر…';
+ const add=(it,page,src,mine)=>{
+  if(my!==sJob||sFound>=40)return;const n=norm(src),at=n.indexOf(q);if(at<0)return;sFound++;
+  const r=document.createElement('button');r.className='fres';const flat=src.replace(/\s+/g,' '),s0=Math.max(0,at-30);
+  r.innerHTML='<b></b><span></span>';r.querySelector('b').textContent=it.title+' · صفحة '+ar(page+1)+(mine?' · بخطك ✍️':'');
+  r.querySelector('span').textContent=(s0?'…':'')+flat.slice(s0,at+q.length+50)+'…';
+  r.onclick=()=>{try{Q.setPage(it.id,page)}catch(e){}Q.openDoc(it.id)};list.appendChild(r)};
+ const pool=items.filter(x=>!x.locked);
+ for(const it of pool){
+  if(my!==sJob)return;
+  let ink={};try{ink=JSON.parse(Q.loadInk(it.id)||'{}')}catch(e){}
+  let hw={};try{hw=JSON.parse(localStorage.getItem('qalami:hwx:'+it.id))||{}}catch(e){}
+  const pagesN=Math.max(it.pages||1,...Object.keys(ink).map(k=>+k+1),...Object.keys(hw).map(k=>+k+1));
+  for(let i=0;i<pagesN;i++){const typed=(ink[i]||[]).filter(s=>s.t==='text').map(s=>s.v).join('\n');if(typed)add(it,i,typed,false);if(hw[i]&&hw[i].t)add(it,i,hw[i].t,true)}
+ }
+ for(const it of pool.filter(x=>x.type==='pdf')){
+  if(my!==sJob)return;
+  $('foundInfo').textContent='أدوّر في «'+it.title+'»…';
+  try{const ps=await bookPages(it.id,(a,b)=>{if(my===sJob)$('foundInfo').textContent='أدوّر في «'+it.title+'» '+ar(a)+' / '+ar(b)});if(my!==sJob)return;ps.forEach((t,i)=>add(it,i,t,false))}catch(e){}
+ }
+ if(my===sJob)$('foundInfo').textContent=sFound?'لقيتها في '+ar(sFound)+(sFound>=40?'+':'')+' مكان':'ما لقيتها داخل ملاحظاتك.';
+}
+let sT=0;
+
+// ---------- fingerprint lock ----------
+let unlockFor=null;
+window.qUnlocked=(id,ok)=>{if(id!==unlockFor)return;unlockFor=null;if(ok){try{Q.setProp(id,'locked','')}catch(e){}render();lockUi()}};
+function lockUi(){const it=cur&&items.find(x=>x.id===cur.id);const L=!!(it&&it.locked);$('itLock').textContent=L?'🔓 شيل القفل':'🔒 قفل بالبصمة'}
+$('itLock').onclick=()=>{const it=items.find(x=>x.id===cur.id);if(!it)return;
+ if(it.locked){unlockFor=it.id;Q.unlock(it.id);return}
+ try{Q.setProp(it.id,'locked','1')}catch(e){}render();lockUi();$('itLock').textContent='🔒 صار مقفل ✓'};
 let sites=[];
 // ---------- homework list, with a reminder the evening before ----------
 const HW_KEY='qalami:hw';
