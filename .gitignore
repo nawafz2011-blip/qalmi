@@ -2,3 +2,4 @@ android/build/
 *.keystore
 *.idsig
 screens-*.png
+/v[0-9]-*.png
