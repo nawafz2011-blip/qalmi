@@ -136,6 +136,9 @@ public class FloatPen extends Service {
     // ---------- writing on the screen ----------
     TextView eyeB, erB;
     final TextView[] colorBs = new TextView[5];
+    static final int[] COLS = { 0xFFDC2626, 0xFF1D4ED8, 0xFF111111, 0xFFFFFFFF, 0x88FCD34D };
+    int bs;
+    WindowManager.LayoutParams barLp;
 
     void openDraw() {
         if (drawing) return;
@@ -152,36 +155,53 @@ public class FloatPen extends Service {
         bar.setPadding(p, p, p, p);
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(28));
-        bg.setColor(0xF2FFFFFF);
+        bg.setColor(0xF7FFFFFF);
+        bg.setStroke(dp(1), 0x33000000);
         bar.setBackground(bg);
         bar.setElevation(dp(8));
-        int[] cols = { 0xFF111111, 0xFF1D4ED8, 0xFFDC2626, 0xFF16A34A, 0x88FCD34D };
-        for (int i = 0; i < cols.length; i++) {
-            final int c = cols[i], k = i;
-            TextView b = btn(i == 4 ? "🖍" : "●", v -> { ink.color = c; ink.hl = k == 4; ink.erase = false; paintBar(); });
-            if (i < 4) b.setTextColor(c);
+        // the bar always fits the screen, even on a narrow phone: the buttons shrink to fit
+        int n = 11, avail = Math.min(getResources().getDisplayMetrics().widthPixels, getResources().getDisplayMetrics().heightPixels) - dp(28);
+        bs = Math.max(dp(30), Math.min(dp(46), avail / n - dp(4)));
+        TextView close = btn("✕", v -> closeDraw());
+        close.setTextColor(0xFFDC2626);
+        eyeB = btn("👁", v -> setThrough(!through));
+        for (int i = 0; i < COLS.length; i++) {
+            final int c = COLS[i], k = i;
+            TextView b = btn(i == 4 ? "🖍" : i == 3 ? "⚪" : "●", v -> { ink.color = c; ink.hl = k == 4; ink.erase = false; paintBar(); });
+            if (i < 3) b.setTextColor(c);
             colorBs[i] = b;
         }
         erB = btn("⌫", v -> { ink.erase = !ink.erase; paintBar(); });
         btn("↶", v -> ink.undo());
         btn("🗑", v -> ink.clear());
-        eyeB = btn("👁", v -> setThrough(!through));
-        btn("✕", v -> closeDraw());
-        WindowManager.LayoutParams blp = lp(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, 0);
-        blp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-        blp.y = dp(28);
-        wm.addView(bar, blp);
+        TextView grip = btn("⠿", null);
+        grip.setTextColor(0xFF8A93AD);
+        grip.setOnTouchListener(new View.OnTouchListener() {
+            float sx, sy; int ox, oy;
+            @Override public boolean onTouch(View v, MotionEvent e) {
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { sx = e.getRawX(); sy = e.getRawY(); ox = barLp.x; oy = barLp.y; return true; }
+                if (e.getActionMasked() == MotionEvent.ACTION_MOVE) {
+                    barLp.x = ox + (int) (e.getRawX() - sx); barLp.y = Math.max(0, oy + (int) (e.getRawY() - sy));
+                    try { wm.updateViewLayout(bar, barLp); } catch (Exception ignored) { }
+                }
+                return true;
+            }
+        });
+        barLp = lp(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, 0);
+        barLp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        barLp.y = dp(40);
+        wm.addView(bar, barLp);
         paintBar();
     }
 
     TextView btn(String t, View.OnClickListener fn) {
         TextView b = new TextView(this);
         b.setText(t);
-        b.setTextSize(22);
+        b.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, bs * 0.5f);
         b.setGravity(Gravity.CENTER);
         b.setTextColor(0xFF161A2B);
-        b.setOnClickListener(fn);
-        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(dp(46), dp(46));
+        if (fn != null) b.setOnClickListener(fn);
+        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(bs, bs);
         l.setMargins(dp(2), 0, dp(2), 0);
         bar.addView(b, l);
         return b;
@@ -189,7 +209,7 @@ public class FloatPen extends Service {
 
     void paintBar() {
         for (int i = 0; i < colorBs.length; i++) {
-            boolean sel = !ink.erase && ink.color == (i == 4 ? 0x88FCD34D : colorBs[i].getCurrentTextColor()) && ink.hl == (i == 4);
+            boolean sel = !ink.erase && ink.color == COLS[i] && ink.hl == (i == 4);
             colorBs[i].setBackground(sel ? chip() : null);
         }
         erB.setBackground(ink.erase ? chip() : null);
@@ -221,7 +241,7 @@ public class FloatPen extends Service {
     class InkView extends View {
         final ArrayList<Stroke> strokes = new ArrayList<>();
         Stroke cur;
-        int color = 0xFF111111;
+        int color = COLS[0];
         boolean hl, erase;
         float lx, ly;
 
@@ -238,7 +258,7 @@ public class FloatPen extends Service {
                     p.setStrokeCap(hl ? Paint.Cap.SQUARE : Paint.Cap.ROUND);
                     p.setStrokeJoin(Paint.Join.ROUND);
                     p.setColor(color);
-                    p.setStrokeWidth(dp(hl ? 18 : 2.6f));
+                    p.setStrokeWidth(dp(hl ? 18 : 3.5f));
                     cur = new Stroke(p);
                     cur.path.moveTo(x, y); cur.pts.add(new float[] { x, y });
                     lx = x; ly = y;
