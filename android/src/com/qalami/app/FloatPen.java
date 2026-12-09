@@ -1,0 +1,284 @@
+package com.qalami.app;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ServiceInfo;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PixelFormat;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
+import android.os.IBinder;
+import android.provider.Settings;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import java.util.ArrayList;
+
+/**
+ * The floating pen: a small pen bubble that stays on top of every app after you leave Qalami.
+ * Tap it to write on the screen over anything (a website, a video, another app), with a small bar
+ * of colours, highlighter, eraser, undo and an eye that lets you use the app under your writing.
+ */
+public class FloatPen extends Service {
+    static FloatPen on;
+    static final String CH = "floatpen";
+
+    WindowManager wm;
+    ImageView bubble;
+    WindowManager.LayoutParams bubbleLp;
+    InkView ink;
+    WindowManager.LayoutParams inkLp;
+    LinearLayout bar;
+    boolean drawing, hidden, through;
+
+    static boolean allowed(Context c) { return Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(c); }
+
+    static void start(Context c) {
+        Intent i = new Intent(c, FloatPen.class);
+        if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
+    }
+
+    static void stop(Context c) { c.stopService(new Intent(c, FloatPen.class)); }
+
+    /** inside Qalami the bubble hides (the app has its own pens); outside it shows again */
+    static void inApp(boolean in) { if (on != null) on.setHidden(in); }
+
+    int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    int overlayType() { return Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE; }
+
+    @Override public IBinder onBind(Intent i) { return null; }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int id) {
+        if (intent != null && "stop".equals(intent.getAction())) { stopSelf(); return START_NOT_STICKY; }
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (Build.VERSION.SDK_INT >= 26 && nm != null && nm.getNotificationChannel(CH) == null)
+            nm.createNotificationChannel(new NotificationChannel(CH, "القلم العائم", NotificationManager.IMPORTANCE_MIN));
+        PendingIntent stop = PendingIntent.getService(this, 1, new Intent(this, FloatPen.class).setAction("stop"), PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CH) : new Notification.Builder(this);
+        Notification n = b.setSmallIcon(R.drawable.ic_notify).setContentTitle("القلم العائم شغّال")
+            .setContentText("اكتب فوق أي تطبيق. اضغط هنا عشان توقفه.").setContentIntent(stop).setOngoing(true).build();
+        if (Build.VERSION.SDK_INT >= 34) startForeground(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+        else startForeground(7, n);
+        if (!allowed(this)) { stopSelf(); return START_NOT_STICKY; }
+        if (on == null) { on = this; build(); }
+        return START_STICKY;
+    }
+
+    @Override
+    public void onDestroy() {
+        on = null;
+        try { if (bubble != null) wm.removeView(bubble); } catch (Exception ignored) { }
+        closeDraw();
+        super.onDestroy();
+    }
+
+    WindowManager.LayoutParams lp(int w, int h, int flags) {
+        WindowManager.LayoutParams p = new WindowManager.LayoutParams(w, h, overlayType(),
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | flags, PixelFormat.TRANSLUCENT);
+        p.gravity = Gravity.TOP | Gravity.START;
+        return p;
+    }
+
+    void build() {
+        wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+        bubble = new ImageView(this);
+        bubble.setImageResource(R.drawable.ic_notify);
+        bubble.setColorFilter(Color.WHITE);
+        int pad = dp(14);
+        bubble.setPadding(pad, pad, pad, pad);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setShape(GradientDrawable.OVAL);
+        bg.setColor(0xFF2F4FD8);
+        bubble.setBackground(bg);
+        bubble.setElevation(dp(6));
+        bubbleLp = lp(dp(56), dp(56), 0);
+        bubbleLp.x = getResources().getDisplayMetrics().widthPixels - dp(76);
+        bubbleLp.y = getResources().getDisplayMetrics().heightPixels / 3;
+        bubble.setOnTouchListener(new View.OnTouchListener() {
+            float sx, sy; int ox, oy; boolean moved;
+            @Override public boolean onTouch(View v, MotionEvent e) {
+                switch (e.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN: sx = e.getRawX(); sy = e.getRawY(); ox = bubbleLp.x; oy = bubbleLp.y; moved = false; return true;
+                    case MotionEvent.ACTION_MOVE:
+                        if (Math.abs(e.getRawX() - sx) + Math.abs(e.getRawY() - sy) > dp(8)) moved = true;
+                        if (moved) { bubbleLp.x = ox + (int) (e.getRawX() - sx); bubbleLp.y = oy + (int) (e.getRawY() - sy); try { wm.updateViewLayout(bubble, bubbleLp); } catch (Exception ignored) { } }
+                        return true;
+                    case MotionEvent.ACTION_UP: if (!moved) openDraw(); return true;
+                }
+                return false;
+            }
+        });
+        wm.addView(bubble, bubbleLp);
+        if (hidden) bubble.setVisibility(View.GONE);
+    }
+
+    void setHidden(boolean h) {
+        hidden = h;
+        if (h) closeDraw();
+        if (bubble != null) bubble.setVisibility(h || drawing ? View.GONE : View.VISIBLE);
+    }
+
+    // ---------- writing on the screen ----------
+    TextView eyeB, erB;
+    final TextView[] colorBs = new TextView[5];
+
+    void openDraw() {
+        if (drawing) return;
+        drawing = true; through = false;
+        bubble.setVisibility(View.GONE);
+        ink = new InkView(this);
+        inkLp = lp(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
+        wm.addView(ink, inkLp);
+
+        bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        int p = dp(6);
+        bar.setPadding(p, p, p, p);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(28));
+        bg.setColor(0xF2FFFFFF);
+        bar.setBackground(bg);
+        bar.setElevation(dp(8));
+        int[] cols = { 0xFF111111, 0xFF1D4ED8, 0xFFDC2626, 0xFF16A34A, 0x88FCD34D };
+        for (int i = 0; i < cols.length; i++) {
+            final int c = cols[i], k = i;
+            TextView b = btn(i == 4 ? "🖍" : "●", v -> { ink.color = c; ink.hl = k == 4; ink.erase = false; paintBar(); });
+            if (i < 4) b.setTextColor(c);
+            colorBs[i] = b;
+        }
+        erB = btn("⌫", v -> { ink.erase = !ink.erase; paintBar(); });
+        btn("↶", v -> ink.undo());
+        btn("🗑", v -> ink.clear());
+        eyeB = btn("👁", v -> setThrough(!through));
+        btn("✕", v -> closeDraw());
+        WindowManager.LayoutParams blp = lp(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, 0);
+        blp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        blp.y = dp(28);
+        wm.addView(bar, blp);
+        paintBar();
+    }
+
+    TextView btn(String t, View.OnClickListener fn) {
+        TextView b = new TextView(this);
+        b.setText(t);
+        b.setTextSize(22);
+        b.setGravity(Gravity.CENTER);
+        b.setTextColor(0xFF161A2B);
+        b.setOnClickListener(fn);
+        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(dp(46), dp(46));
+        l.setMargins(dp(2), 0, dp(2), 0);
+        bar.addView(b, l);
+        return b;
+    }
+
+    void paintBar() {
+        for (int i = 0; i < colorBs.length; i++) {
+            boolean sel = !ink.erase && ink.color == (i == 4 ? 0x88FCD34D : colorBs[i].getCurrentTextColor()) && ink.hl == (i == 4);
+            colorBs[i].setBackground(sel ? chip() : null);
+        }
+        erB.setBackground(ink.erase ? chip() : null);
+        eyeB.setBackground(through ? chip() : null);
+        eyeB.setText(through ? "🙈" : "👁");
+    }
+
+    GradientDrawable chip() { GradientDrawable g = new GradientDrawable(); g.setShape(GradientDrawable.OVAL); g.setColor(0xFFE3E8F8); return g; }
+
+    /** the eye: your writing stays on the screen but touches go to the app under it */
+    void setThrough(boolean t) {
+        through = t;
+        if (t) inkLp.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE; else inkLp.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+        try { wm.updateViewLayout(ink, inkLp); } catch (Exception ignored) { }
+        paintBar();
+    }
+
+    void closeDraw() {
+        if (!drawing) return;
+        drawing = false;
+        try { wm.removeView(ink); } catch (Exception ignored) { }
+        try { wm.removeView(bar); } catch (Exception ignored) { }
+        ink = null; bar = null;
+        if (bubble != null && !hidden) bubble.setVisibility(View.VISIBLE);
+    }
+
+    static class Stroke { final Path path = new Path(); final Paint paint; final ArrayList<float[]> pts = new ArrayList<>(); Stroke(Paint p) { paint = p; } }
+
+    class InkView extends View {
+        final ArrayList<Stroke> strokes = new ArrayList<>();
+        Stroke cur;
+        int color = 0xFF111111;
+        boolean hl, erase;
+        float lx, ly;
+
+        InkView(Context c) { super(c); setLayerType(LAYER_TYPE_HARDWARE, null); }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent e) {
+            float x = e.getX(), y = e.getY();
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    if (erase) { eraseAt(x, y); return true; }
+                    Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+                    p.setStyle(Paint.Style.STROKE);
+                    p.setStrokeCap(hl ? Paint.Cap.SQUARE : Paint.Cap.ROUND);
+                    p.setStrokeJoin(Paint.Join.ROUND);
+                    p.setColor(color);
+                    p.setStrokeWidth(dp(hl ? 18 : 2.6f));
+                    cur = new Stroke(p);
+                    cur.path.moveTo(x, y); cur.pts.add(new float[] { x, y });
+                    lx = x; ly = y;
+                    strokes.add(cur);
+                    invalidate();
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    if (erase) { for (int h = 0; h < e.getHistorySize(); h++) eraseAt(e.getHistoricalX(h), e.getHistoricalY(h)); eraseAt(x, y); return true; }
+                    if (cur == null) return true;
+                    for (int h = 0; h < e.getHistorySize(); h++) add(e.getHistoricalX(h), e.getHistoricalY(h));
+                    add(x, y);
+                    invalidate();
+                    return true;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    if (cur != null) { cur.path.lineTo(x, y); cur = null; invalidate(); }
+                    return true;
+            }
+            return true;
+        }
+
+        void add(float x, float y) {
+            cur.path.quadTo(lx, ly, (x + lx) / 2, (y + ly) / 2);
+            cur.pts.add(new float[] { x, y });
+            lx = x; ly = y;
+        }
+
+        void eraseAt(float x, float y) {
+            float r = dp(14);
+            for (int i = strokes.size() - 1; i >= 0; i--)
+                for (float[] q : strokes.get(i).pts)
+                    if (Math.abs(q[0] - x) < r && Math.abs(q[1] - y) < r) { strokes.remove(i); invalidate(); break; }
+        }
+
+        void undo() { if (!strokes.isEmpty()) { strokes.remove(strokes.size() - 1); invalidate(); } }
+        void clear() { strokes.clear(); invalidate(); }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            for (Stroke s : strokes) c.drawPath(s.path, s.paint);
+        }
+    }
+}

@@ -447,11 +447,14 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (updater != null) updater.resume();
+        FloatPen.inApp(true);
+        if (floatAsked) { floatAsked = false; if (FloatPen.allowed(this)) { FloatPen.start(this); toast("القلم العائم شغّال ✓ اطلع من التطبيق وتلقاه"); } }
     }
 
     @Override
     protected void onPause() {
         super.onPause();
+        FloatPen.inApp(false);
         if (web != null) web.evaluateJavascript("window.qalamiFlush&&window.qalamiFlush()", null);
     }
 
@@ -468,6 +471,7 @@ public class MainActivity extends Activity {
     }
 
     // ---------- fingerprint lock for private notebooks ----------
+    boolean floatAsked;
     final java.util.Set<String> unlocked = new java.util.HashSet<>();
     static final int UNLOCK = 91;
     String unlockId;
@@ -777,6 +781,19 @@ public class MainActivity extends Activity {
             if (key.equals("paper") || key.equals("bg") || key.equals("cover") || key.equals("folder")) lib.update(id, key, val);
             // a lock can be put on any time, but only taken off right after the owner's fingerprint opened it
             if (key.equals("locked") && (val.equals("1") || unlocked.contains(id))) lib.update(id, key, val);
+        }
+
+        @JavascriptInterface public boolean floatOn() { return FloatPen.on != null; }
+        @JavascriptInterface public void floatPen(boolean want) {
+            if (!onApp) return;
+            runOnUiThread(() -> {
+                if (!want) { FloatPen.stop(MainActivity.this); toast("وقّفت القلم العائم"); return; }
+                if (FloatPen.allowed(MainActivity.this)) { FloatPen.start(MainActivity.this); toast("القلم العائم شغّال ✓ اطلع من التطبيق وتلقاه"); return; }
+                floatAsked = true;
+                toast("فعّل «عرض فوق التطبيقات» لقلمي، وارجع");
+                try { startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); }
+                catch (Exception e) { try { startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION)); } catch (Exception e2) { toast("ما قدرت أفتح الإعدادات"); floatAsked = false; } }
+            });
         }
 
         @JavascriptInterface public boolean isUnlocked(String id) { return onApp && unlocked.contains(id); }

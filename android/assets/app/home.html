@@ -102,6 +102,8 @@ h2 span{flex:1}
 .hw .hwt{flex:1;display:flex;flex-direction:column;gap:3px}.hw b{font-size:16px}.hw.done b{text-decoration:line-through;color:var(--soft)}
 .hw .due{font-size:13px;color:var(--soft)}.hw .due.late{color:#dc2626;font-weight:700}.hw .due.today{color:#ea580c;font-weight:700}.hw .due.soon{color:var(--accent);font-weight:700}
 .hw .del{all:unset;cursor:pointer;color:var(--soft);width:32px;height:32px;display:grid;place-items:center;border-radius:8px}
+.nav em.live{background:#16a34a;color:#fff}
+.fhelp{margin:0 0 8px;line-height:1.7}ul.fhelp{padding-inline-start:20px}
 .fhead{display:flex;align-items:center;justify-content:space-between;padding:16px 12px 4px;color:var(--soft);font-size:13px;font-weight:700}
 #folders{display:flex;flex-direction:column;gap:2px;overflow-y:auto;max-height:34vh}
 .dot{display:inline-block;width:12px;height:12px;border-radius:50%;flex:none}
@@ -152,6 +154,7 @@ h2 span{flex:1}
  <button class="nav" data-f="hw"><svg class="i" viewBox="0 0 24 24"><path d="M9 5h10M9 12h10M9 19h10M4 5l1 1 2-2M4 12l1 1 2-2M4 19l1 1 2-2"/></svg>واجباتي<em id="nHw"></em></button>
  <button class="nav" data-f="tt"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v15H4zM4 10h16M9 10v10M14 10v10M8 3v4M16 3v4"/></svg>جدول الحصص</button>
  <button class="nav" data-f="mac"><svg class="i" viewBox="0 0 24 24"><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></svg>شاشة الماك</button>
+ <button class="nav" id="floatB"><svg class="i" viewBox="0 0 24 24"><path d="M4 20l4-1L19 8a2.1 2.1 0 0 0-3-3L5 16l-1 4zM17 15.5c1.5 0 3 .8 3 2.5s-1.5 2.5-3 2.5"/></svg>القلم العائم<em id="floatS"></em></button>
  <div class="fhead"><span>موادي</span><button class="link" id="addF">＋ مادة</button></div>
  <div id="folders"></div>
  <div class="grow"></div>
@@ -231,6 +234,18 @@ h2 span{flex:1}
  <div class="row"><button class="btn" id="fSave">احفظ</button><button class="btn s hide" id="fDel">حذف المادة</button><button class="btn s" id="fCancel">إلغاء</button></div>
 </div></div>
 <div class="menu ttmenu" id="ttMenu"></div>
+<div class="sheet" id="floatSheet"><div class="box">
+ <h3>✍️ القلم العائم</h3>
+ <p class="fhelp">يطلع لك زر قلم صغير فوق أي تطبيق بعد ما تطلع من قلمي.</p>
+ <ul class="fhelp">
+  <li>اضغط الزر وتكتب فوق الشاشة: موقع، فيديو، أي برنامج.</li>
+  <li>👁 العين: كتابتك تبقى، وتقدر تلمس التطبيق اللي تحتها.</li>
+  <li>✕ يقفل الكتابة ويرجع الزر. اسحب الزر لأي مكان.</li>
+  <li>توقفه من نفس الزر هنا، أو من الإشعار.</li>
+ </ul>
+ <p class="fhelp" style="color:var(--soft)">أول مرة بيفتح لك الإعدادات: فعّل «عرض فوق التطبيقات» لقلمي وارجع.</p>
+ <div class="row"><button class="btn" id="floatGo">شغّله</button><button class="btn s" id="floatNo">بعدين</button></div>
+</div></div>
 
 <div class="sheet" id="itemSheet"><div class="box">
  <h3 id="itTitle"></h3>
@@ -520,7 +535,13 @@ function themeUi(){const d=document.documentElement.classList.contains('dark');$
 $('themeB').onclick=()=>{const d=!document.documentElement.classList.contains('dark');document.documentElement.classList.toggle('dark',d);localStorage.setItem('qalami:theme',d?'dark':'light');themeUi()};
 try{$('ver').textContent=$('ver2').textContent='النسخة '+Q.version()}catch(e){}
 $('upd').onclick=$('upd2').onclick=()=>Q.checkUpdate();
-themeUi();render();renderSites();
+// the floating pen: keeps working on top of other apps after you leave Qalami
+function floatUi(){let on=false;try{on=Q.floatOn()}catch(e){}$('floatS').textContent=on?'شغّال':'';$('floatS').classList.toggle('live',on)}
+$('floatB').onclick=()=>{let on=false;try{on=Q.floatOn()}catch(e){}if(!on&&!localStorage.getItem('qalami:floathelp')){localStorage.setItem('qalami:floathelp','1');$('floatSheet').classList.add('on');return}try{Q.floatPen(!on)}catch(e){}setTimeout(floatUi,600)};
+$('floatGo').onclick=()=>{$('floatSheet').classList.remove('on');try{Q.floatPen(true)}catch(e){}setTimeout(floatUi,600)};
+$('floatNo').onclick=()=>$('floatSheet').classList.remove('on');
+window.addEventListener('pageshow',floatUi);document.addEventListener('visibilitychange',()=>{if(!document.hidden)floatUi()});
+themeUi();render();renderSites();floatUi();
 if(location.hash==='#new'){history.replaceState(null,'','home.html');openNew()}
 window.addEventListener('pageshow',()=>{render();renderSites()});
 }
