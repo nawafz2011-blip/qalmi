@@ -472,6 +472,123 @@ public class MainActivity extends Activity {
 
     // ---------- fingerprint lock for private notebooks ----------
     boolean floatAsked;
+
+    // ---------- backup: everything (books, notebooks, recordings, settings) in one file ----------
+    static final int RESTORE = 92;
+
+    void backupEvent(String js) { runOnUiThread(() -> web.evaluateJavascript("window.qBackup&&window.qBackup(" + js + ")", null)); }
+
+    void zipDir(java.util.zip.ZipOutputStream z, File dir, String path, byte[] buf) throws Exception {
+        File[] fs = dir.listFiles(); if (fs == null) return;
+        for (File f : fs) {
+            String p = path + "/" + f.getName();
+            if (f.isDirectory()) { zipDir(z, f, p, buf); continue; }
+            if (f.getName().endsWith(".tmp")) continue;
+            z.putNextEntry(new java.util.zip.ZipEntry(p));
+            try (InputStream in = new FileInputStream(f)) { int n; while ((n = in.read(buf)) > 0) z.write(buf, 0, n); }
+            z.closeEntry();
+        }
+    }
+
+    void makeBackup(String local) {
+        String day = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date());
+        String name = "قلمي نسخة احتياطية " + day + ".zip";
+        File tmp = new File(getCacheDir(), "backup.zip");
+        try {
+            backupEvent("'busy'");
+            byte[] buf = new byte[1 << 16];
+            try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(new java.io.BufferedOutputStream(new FileOutputStream(tmp), 1 << 16))) {
+                z.setLevel(1);
+                z.putNextEntry(new java.util.zip.ZipEntry("qalami.txt"));
+                z.write(("Qalami backup " + day + "\n").getBytes("UTF-8")); z.closeEntry();
+                z.putNextEntry(new java.util.zip.ZipEntry("library.json"));
+                z.write(lib.all().toString().getBytes("UTF-8")); z.closeEntry();
+                z.putNextEntry(new java.util.zip.ZipEntry("local.json"));
+                z.write((local == null ? "{}" : local).getBytes("UTF-8")); z.closeEntry();
+                zipDir(z, lib.root, "docs", buf);
+            }
+            long mb = Math.max(1, tmp.length() >> 20);
+            Uri uri;
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                android.content.ContentValues v = new android.content.ContentValues();
+                v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
+                v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/zip");
+                v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/قلمي");
+                uri = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                if (uri == null) throw new Exception("insert");
+                try (InputStream i = new FileInputStream(tmp); OutputStream o = getContentResolver().openOutputStream(uri)) { copy(i, o); }
+                tmp.delete();
+            } else {
+                File out = new File(getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS), name);
+                try (InputStream i = new FileInputStream(tmp); OutputStream o = new FileOutputStream(out)) { copy(i, o); }
+                tmp.delete();
+                uri = null;
+            }
+            getSharedPreferences("qalami", MODE_PRIVATE).edit().putLong("lastBackup", System.currentTimeMillis()).apply();
+            backupEvent("'done'," + org.json.JSONObject.quote(name) + "," + mb);
+            if (uri != null) {
+                final Uri u = uri;
+                runOnUiThread(() -> {
+                    Intent send = new Intent(Intent.ACTION_SEND);
+                    send.setType("application/zip");
+                    send.putExtra(Intent.EXTRA_STREAM, u);
+                    send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    try { startActivity(Intent.createChooser(send, "احفظ نسخة ثانية في درايف أو أرسلها")); } catch (Exception ignored) { }
+                });
+            }
+        } catch (Throwable e) {
+            tmp.delete();
+            backupEvent("'error'," + org.json.JSONObject.quote(e instanceof OutOfMemoryError ? "الذاكرة ما كفت" : "ما قدرت أسوي النسخة. تأكد إن فيه مساحة."));
+        }
+    }
+
+    void restoreFrom(Uri uri) {
+        new Thread(() -> {
+            try {
+                backupEvent("'rbusy'");
+                String local = null, libJson = null;
+                File base = lib.root.getCanonicalFile();
+                byte[] buf = new byte[1 << 16];
+                int files = 0;
+                try (java.util.zip.ZipInputStream z = new java.util.zip.ZipInputStream(new java.io.BufferedInputStream(getContentResolver().openInputStream(uri), 1 << 16))) {
+                    java.util.zip.ZipEntry e;
+                    while ((e = z.getNextEntry()) != null) {
+                        String n = e.getName();
+                        if (e.isDirectory()) continue;
+                        java.io.ByteArrayOutputStream small = null;
+                        if (n.equals("library.json") || n.equals("local.json")) {
+                            small = new java.io.ByteArrayOutputStream();
+                            int k; while ((k = z.read(buf)) > 0) small.write(buf, 0, k);
+                            if (n.equals("library.json")) libJson = small.toString("UTF-8"); else local = small.toString("UTF-8");
+                            continue;
+                        }
+                        if (!n.startsWith("docs/")) continue;
+                        // never write outside the app's own folder
+                        File out = new File(lib.root, n.substring(5)).getCanonicalFile();
+                        if (!out.getPath().startsWith(base.getPath() + File.separator)) continue;
+                        out.getParentFile().mkdirs();
+                        try (OutputStream o = new FileOutputStream(out)) { int k; while ((k = z.read(buf)) > 0) o.write(buf, 0, k); }
+                        files++;
+                    }
+                }
+                if (libJson == null) { backupEvent("'error'," + org.json.JSONObject.quote("هذا الملف مو نسخة احتياطية من قلمي")); return; }
+                org.json.JSONArray from = new org.json.JSONArray(libJson), cur = lib.all();
+                int added = 0;
+                for (int i = 0; i < from.length(); i++) {
+                    org.json.JSONObject o = from.optJSONObject(i); if (o == null) continue;
+                    String id = o.optString("id");
+                    if (id.isEmpty() || !new File(lib.root, id).isDirectory()) continue;
+                    boolean found = false;
+                    for (int j = 0; j < cur.length(); j++) if (id.equals(cur.optJSONObject(j).optString("id"))) { cur.put(j, o); found = true; break; }
+                    if (!found) { cur.put(o); added++; }
+                }
+                lib.save(cur);
+                backupEvent("'restored'," + (local == null ? "'{}'" : org.json.JSONObject.quote(local)) + "," + from.length());
+            } catch (Throwable e) {
+                backupEvent("'error'," + org.json.JSONObject.quote("ما قدرت أرجّع النسخة. تأكد إن الملف كامل."));
+            }
+        }, "restore").start();
+    }
     final java.util.Set<String> unlocked = new java.util.HashSet<>();
     static final int UNLOCK = 91;
     String unlockId;
@@ -573,6 +690,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
+        if (req == RESTORE) { if (res == RESULT_OK && data != null && data.getData() != null) restoreFrom(data.getData()); return; }
         if (req == UNLOCK) { if (unlockId != null) unlockDone(unlockId, res == RESULT_OK); unlockId = null; return; }
         if (req == PICK && fileCb != null) {
             fileCb.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data));
@@ -783,6 +901,19 @@ public class MainActivity extends Activity {
             if (key.equals("locked") && (val.equals("1") || unlocked.contains(id))) lib.update(id, key, val);
         }
 
+        @JavascriptInterface public void backup(String local) { if (onApp) new Thread(() -> makeBackup(local), "backup").start(); }
+        @JavascriptInterface public void restore() {
+            if (!onApp) return;
+            runOnUiThread(() -> {
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("*/*");
+                i.putExtra(Intent.EXTRA_MIME_TYPES, new String[] { "application/zip", "application/x-zip-compressed", "application/octet-stream" });
+                try { startActivityForResult(i, RESTORE); } catch (Exception e) { toast("ما لقيت مدير ملفات"); }
+            });
+        }
+
+        @JavascriptInterface public double lastBackup() { return getSharedPreferences("qalami", MODE_PRIVATE).getLong("lastBackup", 0); }
         @JavascriptInterface public boolean floatOn() { return FloatPen.on != null; }
         @JavascriptInterface public void floatPen(boolean want) {
             if (!onApp) return;

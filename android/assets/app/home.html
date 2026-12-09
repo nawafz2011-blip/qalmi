@@ -102,6 +102,16 @@ h2 span{flex:1}
 .hw .hwt{flex:1;display:flex;flex-direction:column;gap:3px}.hw b{font-size:16px}.hw.done b{text-decoration:line-through;color:var(--soft)}
 .hw .due{font-size:13px;color:var(--soft)}.hw .due.late{color:#dc2626;font-weight:700}.hw .due.today{color:#ea580c;font-weight:700}.hw .due.soon{color:var(--accent);font-weight:700}
 .hw .del{all:unset;cursor:pointer;color:var(--soft);width:32px;height:32px;display:grid;place-items:center;border-radius:8px}
+.bkrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:6px}
+.bkb{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:14px;padding:18px;border-radius:18px;background:var(--accent);color:#fff}
+.bkb.s{background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+.bkb svg{width:30px;height:30px}.bkb b{display:block;font-size:17px}.bkb small{display:block;opacity:.8;font-size:13px;margin-top:2px}
+.bkb[disabled]{opacity:.6}
+.bkst{font-weight:700;margin:16px 0 4px;min-height:1.4em}
+.bknag{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:0 0 14px}
+.bknag span{flex:1;font-weight:600}
+.bknag button{all:unset;cursor:pointer;padding:8px 14px;border-radius:10px;background:var(--accent);color:#fff;font-weight:700;font-size:14px}
+.bknag button.s{background:var(--chip);color:var(--ink)}
 .nav em.live{background:#16a34a;color:#fff}
 .fhelp{margin:0 0 8px;line-height:1.7}ul.fhelp{padding-inline-start:20px}
 .fhead{display:flex;align-items:center;justify-content:space-between;padding:16px 12px 4px;color:var(--soft);font-size:13px;font-weight:700}
@@ -154,6 +164,7 @@ h2 span{flex:1}
  <button class="nav" data-f="hw"><svg class="i" viewBox="0 0 24 24"><path d="M9 5h10M9 12h10M9 19h10M4 5l1 1 2-2M4 12l1 1 2-2M4 19l1 1 2-2"/></svg>واجباتي<em id="nHw"></em></button>
  <button class="nav" data-f="tt"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v15H4zM4 10h16M9 10v10M14 10v10M8 3v4M16 3v4"/></svg>جدول الحصص</button>
  <button class="nav" data-f="mac"><svg class="i" viewBox="0 0 24 24"><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></svg>شاشة الماك</button>
+ <button class="nav" data-f="bk"><svg class="i" viewBox="0 0 24 24"><path d="M7 18a5 5 0 0 1-.6-10A6.5 6.5 0 0 1 19 9.5a4.3 4.3 0 0 1-1 8.5zM12 11v6M9.5 13.5L12 11l2.5 2.5"/></svg>نسخة احتياطية</button>
  <button class="nav" id="floatB"><svg class="i" viewBox="0 0 24 24"><path d="M4 20l4-1L19 8a2.1 2.1 0 0 0-3-3L5 16l-1 4zM17 15.5c1.5 0 3 .8 3 2.5s-1.5 2.5-3 2.5"/></svg>القلم العائم<em id="floatS"></em></button>
  <div class="fhead"><span>موادي</span><button class="link" id="addF">＋ مادة</button></div>
  <div id="folders"></div>
@@ -169,6 +180,7 @@ h2 span{flex:1}
  <div id="viewLib">
   <h1 class="hello" id="hello"></h1>
   <p class="sub" id="subt"></p>
+  <div class="bknag hide" id="bkNag"></div>
   <div class="nowc hide" id="nowc"></div>
   <div class="cont hide" id="cont"></div>
   <h2><span id="libH">ملاحظاتي</span><button class="sort hide" id="editF">تعديل المادة</button><button class="sort" id="sortB"></button></h2>
@@ -195,6 +207,16 @@ h2 span{flex:1}
   <p class="sub">اضغط على أي حصة واختر مادتها. وقت الحصة يفتح لك دفترها من الصفحة الرئيسية.</p>
   <div class="ttset"><label>عدد الحصص <input id="ttN" type="number" min="1" max="8"></label><label>مدة الحصة (دقيقة) <input id="ttLen" type="number" min="20" max="120"></label></div>
   <div class="ttwrap" id="tt"></div>
+ </div>
+ <div id="viewBk" class="hide sec">
+  <h2><span>النسخة الاحتياطية</span></h2>
+  <p class="sub">تحفظ كل شي في ملف واحد: الكتب، الدفاتر وكتابتك، تسجيلات الشرح، الواجبات، المواد، الجدول وبطاقات الحفظ. لو حذفت التطبيق أو غيّرت الجهاز، ترجعها كلها من هذا الملف.</p>
+  <div class="bkrow">
+   <button class="bkb" id="bkMake"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><div><b>سوّ نسخة الحين</b><small>تنحفظ في التنزيلات ← قلمي، وتقدر ترسلها لدرايف</small></div></button>
+   <button class="bkb s" id="bkBack"><svg class="i" viewBox="0 0 24 24"><path d="M12 20V9M7 14l5-5 5 5M5 4h14"/></svg><div><b>رجّع من نسخة</b><small>اختر ملف النسخة (zip)</small></div></button>
+  </div>
+  <p class="bkst" id="bkSt"></p>
+  <p class="sub" id="bkLast"></p>
  </div>
  <div id="viewMac" class="hide sec">
   <div class="mac" id="mac"><svg class="i" viewBox="0 0 24 24"><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></svg><div><h3>شاشة الماك</h3><p>تحكّم بالماك باللمس واكتب فوق شاشته بالقلم.</p></div></div>
@@ -293,7 +315,7 @@ function render(){
  html+=list.map(it=>'<div class="card" data-o="'+esc(it.id)+'">'+cvHtml(it)+'<div class="t">'+esc(it.title)+'</div>'+((f=>f?'<span class="ftag" style="--c:'+esc(f.c)+'"><i class="dot" style="background:'+esc(f.c)+'"></i>'+esc(f.n)+'</span>':'')(fById(it.folder)))+'<div class="m"><span>'+(it.type==='notebook'?ar(it.pages||1)+' صفحة':'كتاب')+(it.opened?' · '+ago(it.opened):'')+'</span><button class="more" data-m="'+esc(it.id)+'" aria-label="خيارات"><svg class="i" viewBox="0 0 24 24"><path d="M6 12h.01M12 12h.01M18 12h.01"/></svg></button></div></div>').join('');
  if(!list.length&&(q||filter==='pdf'))html+='<p class="empty">'+(q?'ما فيه ملف بهالاسم.':'ما فيه كتب. نزّل كتابك من مدرستي أو استورد PDF.')+'</p>';
  $('lib').innerHTML=html;
- thumbs();renderFolders();nowCard();
+ thumbs();renderFolders();nowCard();bkUi();
 }
 let thBusy=false;
 async function thumbs(){
@@ -319,10 +341,29 @@ $('lib').addEventListener('click',e=>{
  const o=e.target.closest('[data-o]');if(o)Q.openDoc(o.dataset.o);
 });
 $('sortB').onclick=()=>{sortBy=sortBy==='title'?'opened':'title';localStorage.setItem('qalami:sort',sortBy);render()};
-function showView(v){$('viewLib').classList.toggle('hide',v!=='lib');$('viewSites').classList.toggle('hide',v!=='sites');$('viewMac').classList.toggle('hide',v!=='mac');$('viewHw').classList.toggle('hide',v!=='hw');$('viewTt').classList.toggle('hide',v!=='tt')}
+// ---------- backup ----------
+function localDump(){const o={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('qalami:')&&!k.startsWith('qalami:thumb:'))o[k]=localStorage.getItem(k)}return JSON.stringify(o)}
+function lastBk(){let t=0;try{t=Q.lastBackup()}catch(e){}return t}
+function bkUi(){const t=lastBk();$('bkLast').textContent=t?'آخر نسخة: '+ago(t):'ما سويت نسخة احتياطية للحين.';
+ const old=items.length&&(!t||Date.now()-t>7*864e5)&&localStorage.getItem('qalami:bknag')!==new Date().toDateString();
+ $('bkNag').classList.toggle('hide',!old||filter!=='all');
+ if(old)$('bkNag').innerHTML='<span>☁️ '+(t?'صار لك أكثر من أسبوع بدون نسخة احتياطية.':'ما عندك نسخة احتياطية لملاحظاتك.')+'</span><button id="bkNow">سوّها الحين</button><button id="bkLater" class="s">بعدين</button>';
+ if(old){$('bkNow').onclick=e=>{e.stopPropagation();document.querySelector('.nav[data-f="bk"]').click();$('bkMake').click()};$('bkLater').onclick=()=>{localStorage.setItem('qalami:bknag',new Date().toDateString());bkUi()}}}
+$('bkMake').onclick=()=>{$('bkMake').disabled=true;$('bkSt').textContent='⏳ أجهّز النسخة… (الكتب الكبيرة تاخذ شوي)';try{Q.backup(localDump())}catch(e){$('bkSt').textContent='ما قدرت أسوي النسخة';$('bkMake').disabled=false}};
+$('bkBack').onclick=()=>{try{Q.restore()}catch(e){}};
+window.qBackup=(st,a,b)=>{
+ if(st==='busy'){$('bkSt').textContent='⏳ أجهّز النسخة… (الكتب الكبيرة تاخذ شوي)';return}
+ if(st==='rbusy'){$('bkSt').textContent='⏳ أرجّع ملاحظاتك…';return}
+ $('bkMake').disabled=false;
+ if(st==='done'){$('bkSt').textContent='✓ انحفظت «'+a+'» ('+ar(b)+' ميقا) في التنزيلات ← قلمي';bkUi();return}
+ if(st==='restored'){try{const o=JSON.parse(a);for(const k in o)if(k.startsWith('qalami:'))localStorage.setItem(k,o[k])}catch(e){}
+  $('bkSt').textContent='✓ رجعت ملاحظاتك ('+ar(b)+' ملف)';render();renderSites();hwCount();return}
+ $('bkSt').textContent='⚠️ '+a;
+};
+function showView(v){$('viewBk').classList.toggle('hide',v!=='bk');$('viewLib').classList.toggle('hide',v!=='lib');$('viewSites').classList.toggle('hide',v!=='sites');$('viewMac').classList.toggle('hide',v!=='mac');$('viewHw').classList.toggle('hide',v!=='hw');$('viewTt').classList.toggle('hide',v!=='tt')}
 document.querySelectorAll('.nav[data-f]').forEach(b=>b.onclick=()=>{
  document.querySelectorAll('.nav').forEach(x=>x.classList.toggle('on',x===b));
- const f=b.dataset.f,v=['sites','mac','hw','tt'].includes(f)?f:'lib';showView(v);if(f==='hw')renderHw();if(f==='tt')renderTt();
+ const f=b.dataset.f,v=['sites','mac','hw','tt','bk'].includes(f)?f:'lib';showView(v);if(f==='hw')renderHw();if(f==='tt')renderTt();if(f==='bk')bkUi();
  if(v==='lib'){filter=f;render()}
 });
 $('q').addEventListener('input',()=>{render();clearTimeout(sT);sT=setTimeout(deepSearch,350)});

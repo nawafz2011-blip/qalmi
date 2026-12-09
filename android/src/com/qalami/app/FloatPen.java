@@ -70,7 +70,7 @@ public class FloatPen extends Service {
             nm.createNotificationChannel(new NotificationChannel(CH, "القلم العائم", NotificationManager.IMPORTANCE_MIN));
         PendingIntent stop = PendingIntent.getService(this, 1, new Intent(this, FloatPen.class).setAction("stop"), PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CH) : new Notification.Builder(this);
-        Notification n = b.setSmallIcon(R.drawable.ic_notify).setContentTitle("القلم العائم شغّال")
+        Notification n = note = b.setSmallIcon(R.drawable.ic_notify).setContentTitle("القلم العائم شغّال")
             .setContentText("اكتب فوق أي تطبيق. اضغط هنا عشان توقفه.").setContentIntent(stop).setOngoing(true).build();
         if (Build.VERSION.SDK_INT >= 34) startForeground(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         else startForeground(7, n);
@@ -160,7 +160,7 @@ public class FloatPen extends Service {
         bar.setBackground(bg);
         bar.setElevation(dp(8));
         // the bar always fits the screen, even on a narrow phone: the buttons shrink to fit
-        int n = 11, avail = Math.min(getResources().getDisplayMetrics().widthPixels, getResources().getDisplayMetrics().heightPixels) - dp(28);
+        int n = 12, avail = Math.min(getResources().getDisplayMetrics().widthPixels, getResources().getDisplayMetrics().heightPixels) - dp(28);
         bs = Math.max(dp(30), Math.min(dp(46), avail / n - dp(4)));
         btn(R.drawable.fp_close, v -> closeDraw());
         eyeB = btn(R.drawable.fp_eye, v -> setThrough(!through));
@@ -171,6 +171,7 @@ public class FloatPen extends Service {
         erB = btn(R.drawable.fp_eraser, v -> { ink.erase = !ink.erase; paintBar(); });
         btn(R.drawable.fp_undo, v -> ink.undo());
         btn(R.drawable.fp_trash, v -> ink.clear());
+        btn(R.drawable.fp_save, v -> askShot());
         ImageView grip = btn(R.drawable.fp_grip, null);
         grip.setOnTouchListener(new View.OnTouchListener() {
             float sx, sy; int ox, oy;
@@ -237,6 +238,76 @@ public class FloatPen extends Service {
         try { wm.removeView(bar); } catch (Exception ignored) { }
         ink = null; bar = null;
         if (bubble != null && !hidden) bubble.setVisibility(View.VISIBLE);
+    }
+
+    // ---------- save the screen with the writing on it, as a picture in the gallery ----------
+    Notification note;
+
+    void askShot() {
+        bar.setVisibility(View.INVISIBLE);
+        Intent i = new Intent(this, ShotActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+        try { startActivity(i); } catch (Exception e) { shotDenied(); }
+    }
+
+    void shotDenied() {
+        if (bar != null) bar.setVisibility(View.VISIBLE);
+        android.widget.Toast.makeText(this, "ما انحفظت الصورة", android.widget.Toast.LENGTH_SHORT).show();
+    }
+
+    void shot(int code, Intent data) {
+        final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+        try {
+            if (Build.VERSION.SDK_INT >= 29) startForeground(7, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE | ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
+            android.media.projection.MediaProjectionManager m = (android.media.projection.MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
+            final android.media.projection.MediaProjection mp = m.getMediaProjection(code, data);
+            mp.registerCallback(new android.media.projection.MediaProjection.Callback() { }, h);
+            android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
+            wm.getDefaultDisplay().getRealMetrics(dm);
+            final int w = dm.widthPixels, hh = dm.heightPixels;
+            final android.media.ImageReader ir = android.media.ImageReader.newInstance(w, hh, PixelFormat.RGBA_8888, 2);
+            final android.hardware.display.VirtualDisplay[] vd = new android.hardware.display.VirtualDisplay[1];
+            final boolean[] done = { false };
+            // wait a moment so the "allow" dialog and the bar are gone from the screen
+            h.postDelayed(() -> {
+                ir.setOnImageAvailableListener(r -> {
+                    if (done[0]) return;
+                    android.media.Image img = r.acquireLatestImage();
+                    if (img == null) return;
+                    done[0] = true;
+                    android.media.Image.Plane pl = img.getPlanes()[0];
+                    int ps = pl.getPixelStride(), rs = pl.getRowStride();
+                    android.graphics.Bitmap full = android.graphics.Bitmap.createBitmap(rs / ps, hh, android.graphics.Bitmap.Config.ARGB_8888);
+                    full.copyPixelsFromBuffer(pl.getBuffer());
+                    img.close();
+                    android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(full, 0, 0, w, hh);
+                    try { vd[0].release(); } catch (Exception ignored) { }
+                    try { mp.stop(); } catch (Exception ignored) { }
+                    ir.close();
+                    if (bar != null) bar.setVisibility(View.VISIBLE);
+                    if (Build.VERSION.SDK_INT >= 34) try { startForeground(7, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE); } catch (Exception ignored) { }
+                    new Thread(() -> { boolean ok = saveShot(bmp); h.post(() -> android.widget.Toast.makeText(this, ok ? "انحفظت في الصور ← قلمي ✓" : "ما قدرت أحفظ الصورة", android.widget.Toast.LENGTH_SHORT).show()); }).start();
+                }, h);
+                vd[0] = mp.createVirtualDisplay("qalami-shot", w, hh, dm.densityDpi, android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, ir.getSurface(), null, h);
+            }, 450);
+        } catch (Exception e) { shotDenied(); }
+    }
+
+    boolean saveShot(android.graphics.Bitmap bmp) {
+        String name = "قلمي " + new java.text.SimpleDateFormat("yyyy-MM-dd HH.mm.ss", java.util.Locale.US).format(new java.util.Date()) + ".png";
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                android.content.ContentValues v = new android.content.ContentValues();
+                v.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, name);
+                v.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png");
+                v.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/قلمي");
+                android.net.Uri u = getContentResolver().insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+                try (java.io.OutputStream o = getContentResolver().openOutputStream(u)) { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o); }
+                return true;
+            }
+            java.io.File d = new java.io.File(getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES), name);
+            try (java.io.OutputStream o = new java.io.FileOutputStream(d)) { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o); }
+            return true;
+        } catch (Exception e) { return false; }
     }
 
     static class Stroke { final Path path = new Path(); final Paint paint; final ArrayList<float[]> pts = new ArrayList<>(); Stroke(Paint p) { paint = p; } }

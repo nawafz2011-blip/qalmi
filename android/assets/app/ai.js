@@ -134,6 +134,7 @@ const css = `
 .aip .log{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px;user-select:text;-webkit-user-select:text}
 .aip .m{max-width:94%;padding:9px 12px;border-radius:14px;font-size:15px;line-height:1.75;word-wrap:break-word}
 .aip .m.u{align-self:flex-start;max-width:80%;background:#7c3aed;color:#fff;border-bottom-right-radius:4px}
+.aip .memh{align-self:center;font-size:12px;color:var(--soft);padding:4px 10px;background:var(--chip);border-radius:99px;margin:4px 0}
 .aip .spk{all:unset;cursor:pointer;display:inline-block;margin-top:8px;padding:6px 14px;border-radius:99px;background:var(--surface);font-size:14px;font-weight:600;color:var(--accent)}
 .aip .m.a{align-self:flex-end;background:var(--chip);border-bottom-left-radius:4px;width:94%;box-sizing:border-box}
 .aip .m.e{background:#fde8e8;color:#9b1c1c}
@@ -204,7 +205,7 @@ function toggle(v) {
 }
 btn.onclick = () => toggle(); xb.onclick = () => toggle(false);
 gear.onclick = () => showSet(!S.classList.contains('on'));
-clr.onclick = () => { stop(); hist = []; log.textContent = ''; hello(); };
+clr.onclick = () => { stop(); hist = []; log.textContent = ''; memClear(); hello(); };
 
 function paintEng() {
   const e = engine();
@@ -311,6 +312,24 @@ function hello() {
     : 'هلا! أنا أقرأ **درسك من الكتاب** أول وأشرح على طريقته.\nاختر من الأزرار فوق أو اسألني.');
 }
 
+// ---------- memory: the conversation about each book is kept, and comes back next time ----------
+const memKey = () => { try { return 'chat:' + N().meta.id; } catch (e) { return ''; } };
+const memLoad = () => memKey() ? LS.get(memKey(), []) : [];
+function memAdd(u, a) { const k = memKey(); if (!k || !u || !a) return; const m = memLoad(); m.push({ u: String(u).slice(0, 600), a: String(a).slice(0, 6000), t: Date.now() }); LS.set(k, m.slice(-30)); }
+function memClear() { const k = memKey(); if (k) localStorage.removeItem('qalami:ai:' + k); }
+function memShow() {
+  const m = memLoad(); if (!m.length) return false;
+  el('div', 'memh', log, '🕘 محادثتك السابقة عن هذا الكتاب');
+  for (const x of m.slice(-10)) { bubble('u', x.u); speakBtn(bubble('a', x.a), x.a); }
+  el('div', 'memh', log, 'كمّل من حيث وقفت، أو اضغط 🗑 عشان تبدأ من جديد');
+  return true;
+}
+// what we talked about before, so a new question can build on it
+function memText() {
+  const m = memLoad().slice(-4); if (!m.length) return '';
+  return '\n\n(للتذكير، هذي آخر محادثتنا السابقة عن هذا الكتاب، استفد منها إذا السؤال يكمّل عليها:\n' + m.map(x => 'الطالب: ' + x.u + '\nأنت: ' + x.a.replace(/```[\s\S]*?```/g, '[رسمة]').slice(0, 700)).join('\n---\n') + ')';
+}
+
 // ---------- asking ----------
 let hist = [];   // [{role:'user'|'model', text, imgs:[b64], ctx:string}]
 let busy = false;
@@ -392,6 +411,7 @@ async function ask(prompt, o = {}) {
   const a = bubble('a', '…');
   try {
     let turn = { role: 'user', text: prompt, imgs: [] };
+    if (!hist.length && !o.fresh && !o.onDone) turn.text += memText();
     if (!hist.length || o.fresh) {
       hist = [];
       a.innerHTML = md(o.custom ? '📖 أجمع اللي ظلّلته…' : '📖 أقرأ الدرس من الكتاب…');
@@ -425,6 +445,7 @@ async function ask(prompt, o = {}) {
     if (o.onDone) { hist.push({ role: 'model', text: reply }); o.onDone(reply, a); return; }
     paint(reply);
     hist.push({ role: 'model', text: reply });
+    memAdd(o.show || prompt, reply);
     speakBtn(a, reply);
     const pg = hist[0].pages; if (pg && pg.length) el('div', 'src', a, (eng === 'gemini' ? 'Gemini' : 'بدون نت') + ' · من صفحات الكتاب ' + pg.map(i => ar(i + 1)).join('، '));
   } catch (e) {
@@ -566,7 +587,7 @@ async function pick(kind, prompt, vision) {
   ask(prompt, { show: kind === 'حل' ? 'حل هذا السؤال' : 'صحح حلي', shot: eng === 'gemini' ? shot : null, extraText: txt, fresh: !hist.length, vision });
 }
 
-hello(); paintEng();
+if (!memShow()) hello(); paintEng();
 // read handwriting from a picture (used by «حوّل لكتابة» in the notes)
 async function transcribe(b64) {
   if (!key()) throw new Error('تحويل الخط يحتاج Gemini. حط المفتاح من المساعد ✨ ← ⚙');

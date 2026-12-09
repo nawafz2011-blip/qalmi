@@ -124,7 +124,7 @@ const slotBtns = slots.map((_, i) => {
   return b;
 });
 const hlB = ib(bar, 'هايلايتر', ICON.hl, () => { if (S.tool === 'hl' && !S.eye) openHlMenu(hlB); else setTool('hl'); });
-const erB = ib(bar, 'ممحاة', ICON.eraser, () => setTool('eraser'));
+const erB = ib(bar, 'ممحاة', ICON.eraser, () => { if (S.tool === 'eraser' && !S.eye) openEraserMenu(erB); else setTool('eraser'); });
 const lassoB = ib(bar, 'تحديد ونقل الكتابة', ICON.lasso, () => setTool('lasso'));
 const tempB = ib(bar, 'قلم مؤقت', ICON.temp, () => { if (S.tool === 'temp' && !S.eye) openTempMenu(tempB); else setTool('temp'); });
 const shapeB = ib(bar, 'أشكال', ICON.line, () => { if (S.tool === 'shape' && !S.eye) openShapeMenu(shapeB); else setTool('shape'); });
@@ -337,7 +337,7 @@ function openLook(anchor) {
     const s2 = mk('div', 'seg', menu);
     [['0', 'عادي'], ['1', 'ليلي']].forEach(([k, n]) => {
       const b = mk('button', (html.classList.contains('night') ? '1' : '0') === k ? 'on' : '', s2, n); b.type = 'button';
-      b.onclick = () => { html.classList.toggle('night', k === '1'); localStorage.setItem('qalami:night', k); openLook(anchor); };
+      b.onclick = () => { html.classList.toggle('night', k === '1'); localStorage.setItem('qalami:night', k); pages.forEach(p => p.snap = null); redrawAll(); openLook(anchor); };
     });
   } else {
     mk('h5', '', menu, 'نوع الورق');
@@ -440,7 +440,7 @@ function mount(p) {
   p.hl = mk('canvas', 'hlc'); p.hl.width = cw; p.hl.height = ch;
   p.el.insertBefore(p.ink, p.el.firstChild); p.el.insertBefore(p.hl, p.ink); p.el.insertBefore(p.bg, p.hl);
   const ctx = p.bg.getContext('2d');
-  if (pdf) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cw, ch); } else drawPaper(ctx, cw, ch);
+  if (pdf) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cw, ch); const pv = PREV.get(p.i); if (pv) ctx.drawImage(pv, 0, 0, cw, ch); } else drawPaper(ctx, cw, ch);
   paintBg(p);
   drawInk(p.i);
   scheduleHd();
@@ -467,10 +467,31 @@ function paintBg(p) {
   const off = document.createElement('canvas'); off.width = p.bg.width; off.height = p.bg.height;
   if (p.task) p.task.cancel();
   const t = p.task = renderPage(p, off.getContext('2d'), off.width, off.height, 0, 0);
-  t.promise.then(() => { if (p.task === t && p.bg) { p.bg.getContext('2d').drawImage(off, 0, 0); p.task = null; } }).catch(() => {});
+  t.promise.then(() => {
+    if (p.task === t && p.bg) { p.bg.getContext('2d').drawImage(off, 0, 0); p.task = null; }
+    keepPreview(p.i, off);
+  }).catch(() => {});
 }
-function MUL() { return !!pdf || meta.bg !== 'dark'; }
-function applyMul() { document.body.classList.toggle('mul', MUL()); HL_A = MUL() ? 0.85 : 0.38; }
+// big books: keep a small copy of recently seen pages, so scrolling back shows them at once
+// (the sharp version is drawn right after)
+const PREV = new Map();
+function keepPreview(i, c) {
+  if (!pdf || !window.createImageBitmap) return;
+  createImageBitmap(c, { resizeWidth: Math.max(1, Math.round(c.width / 2)), resizeHeight: Math.max(1, Math.round(c.height / 2)), resizeQuality: 'medium' }).then(b => {
+    const old = PREV.get(i); if (old) old.close();
+    PREV.delete(i); PREV.set(i, b);
+    while (PREV.size > 16) { const [k, v] = PREV.entries().next().value; v.close(); PREV.delete(k); }
+  }).catch(() => {});
+}
+const nightOn = () => !!pdf && document.documentElement.classList.contains('night');
+function MUL() { return pdf ? !nightOn() : meta.bg !== 'dark'; }
+// on a night page, black/dark ink is shown light so you can still read it (export keeps the real colours)
+function nc(ctx, c) {
+  if (!nightOn() || !ctx.canvas.isConnected || typeof c !== 'string' || c[0] !== '#' || c.length < 7) return c;
+  const v = parseInt(c.slice(1, 7), 16), l = (0.299 * (v >> 16) + 0.587 * ((v >> 8) & 255) + 0.114 * (v & 255)) / 255;
+  return l < 0.3 ? '#e6e8ef' : c;
+}
+function applyMul() { document.body.classList.toggle('mul', MUL()); HL_A = MUL() ? 0.85 : nightOn() ? 0.5 : 0.38; }
 function redrawAll() { applyMul(); pages.forEach(p => { if (p.mounted) { paintBg(p); dropHd(p); drawInk(p.i); } }); scheduleHd(); }
 function unmount(p) {
   if (!p.mounted) return;
@@ -569,7 +590,7 @@ function drawItem(ctx, s, k, fade) {
     return;
   }
   if (s.t === 'text') {
-    ctx.globalAlpha = a0; ctx.fillStyle = s.c; ctx.shadowBlur = 0;
+    ctx.globalAlpha = a0; ctx.fillStyle = nc(ctx, s.c); ctx.shadowBlur = 0;
     ctx.font = (s.s * k) + 'px Plex, system-ui, sans-serif'; ctx.textBaseline = 'top';
     ctx.direction = s.rtl ? 'rtl' : 'ltr'; ctx.textAlign = 'start';
     s.v.split('\n').forEach((ln, i) => ctx.fillText(ln, s.x * k, (s.y + i * s.s * 1.3) * k));
@@ -578,7 +599,7 @@ function drawItem(ctx, s, k, fade) {
   const kind = kindOf(s), pt = s.p, n = pt.length;
   ctx.globalAlpha = a0 * (kind === 'hl' ? HL_A : kind === 'pencil' ? 0.82 : kind === 'marker' ? 0.94 : 1);
   ctx.globalCompositeOperation = kind === 'hl' && HL_A > 0.5 ? 'multiply' : 'source-over';
-  ctx.strokeStyle = s.c; ctx.fillStyle = s.c; ctx.lineJoin = 'round';
+  ctx.strokeStyle = ctx.fillStyle = nc(ctx, s.c); ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   ctx.shadowBlur = kind === 'temp' ? 10 * k : 0; ctx.shadowColor = s.c;
   if (n <= 2) { ctx.beginPath(); ctx.arc(pt[0] * k, pt[1] * k, s.w * k / 2, 0, 7); ctx.fill(); ctx.shadowBlur = 0; return; }
@@ -918,9 +939,31 @@ function eraserRing(e) {
   const d = Math.round(2 * 12 * 1.4); ring.style.width = ring.style.height = d + 'px';
   ring.style.left = e.clientX + 'px'; ring.style.top = e.clientY + 'px'; ring.style.display = 'block';
 }
+// the eraser rubs out only the part of a line it touches (like a real eraser); or whole lines, if you choose
+let erWhole = LS.get('erwhole', false);
 function erase(i, x, y) {
-  const list = ink[i] || [], keep = list.filter(s => !hit(s, x, y, S.er.r));
-  if (keep.length !== list.length) { ink[i] = keep; S.er.hit = true; drawInk(i); }
+  const list = ink[i] || [], r = S.er.r, out = []; let changed = false;
+  for (const s of list) {
+    if (!hit(s, x, y, r)) { out.push(s); continue; }
+    changed = true;
+    if (erWhole || s.t || kindOf(s) === 'shape' || s.p.length <= 4) continue;
+    // cut the line where the eraser passed, keep the pieces on both sides
+    const p = s.p, m = r + s.w * 0.35; let run = [], pr = [];
+    const flush = () => { if (run.length >= 4) { const n = Object.assign({}, s, { p: run }); if (s.pr) n.pr = pr; else delete n.pr; out.push(n); } run = []; pr = []; };
+    for (let j = 0; j < p.length; j += 2) {
+      if (Math.hypot(p[j] - x, p[j + 1] - y) < m) { flush(); continue; }
+      run.push(p[j], p[j + 1]); if (s.pr) pr.push(s.pr[j / 2]);
+    }
+    flush();
+  }
+  if (changed) { ink[i] = out; S.er.hit = true; drawInk(i); }
+}
+function openEraserMenu(anchor) {
+  closeMenus(); menu.textContent = '';
+  mk('h5', '', menu, 'الممحاة');
+  menuItem('ممحاة جزئية: تمسح اللي تمر عليه بس', ICON.eraser, !erWhole, () => { erWhole = false; LS.set('erwhole', false); closeMenus(); });
+  menuItem('تمسح الخط كامل', ICON.eraser, erWhole, () => { erWhole = true; LS.set('erwhole', true); closeMenus(); });
+  showMenu(anchor);
 }
 pagesEl.addEventListener('pointermove', e => {
   if (e.pointerId !== S.pid) return;
@@ -1585,7 +1628,31 @@ async function sharePageImage() {
 }
 
 // ---------- stickers: ready marks you drop on the page ----------
-const STICKERS = ['✅', '❌', '⭐', '🌟', '❗', '❓', '💡', '📌', '🔥', '👍', '💯', '🎯', '➡️', '⬅️', '⬆️', '⬇️', '✏️', '📝', '⚠️', '❤️'];
+// stickers are clean drawn icons (not emoji): each is a small picture you can move and resize
+const W_ = 'stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"';
+const STICKERS = [
+  ['صح', '<circle cx="12" cy="12" r="10.5" fill="#16a34a"/><path d="M7 12.5l3.2 3.2L17 9" ' + W_ + '/>'],
+  ['خطأ', '<circle cx="12" cy="12" r="10.5" fill="#dc2626"/><path d="M8 8l8 8M16 8l-8 8" ' + W_ + '/>'],
+  ['نجمة', '<path d="M12 2.2l2.95 6 6.6.95-4.78 4.65 1.13 6.57L12 17.27l-5.9 3.1 1.13-6.57L2.45 9.15l6.6-.95z" fill="#f59e0b" stroke="#d97706" stroke-width="1" stroke-linejoin="round"/>'],
+  ['مهم', '<circle cx="12" cy="12" r="10.5" fill="#ea580c"/><path d="M12 6.5v7M12 17.3v.2" ' + W_ + '/>'],
+  ['سؤال', '<circle cx="12" cy="12" r="10.5" fill="#2f4fd8"/><path d="M9.2 9.3a2.9 2.9 0 1 1 4.2 2.6c-.9.5-1.4 1.1-1.4 2.1M12 17.3v.2" ' + W_ + '/>'],
+  ['فكرة', '<path d="M12 2.5a6.5 6.5 0 0 0-3.8 11.8c.6.5.9 1.1.9 1.9V17h5.8v-.8c0-.8.3-1.4.9-1.9A6.5 6.5 0 0 0 12 2.5z" fill="#facc15" stroke="#ca8a04" stroke-width="1.2"/><path d="M9.3 19.3h5.4M10.2 21.5h3.6" stroke="#64748b" stroke-width="1.8" stroke-linecap="round"/>'],
+  ['دبوس', '<path d="M12 22s7-6.6 7-12.2A7 7 0 0 0 5 9.8C5 15.4 12 22 12 22z" fill="#dc2626"/><circle cx="12" cy="9.8" r="2.7" fill="#fff"/>'],
+  ['قلب', '<path d="M12 20.5S3 15 3 8.9A4.6 4.6 0 0 1 12 6.8a4.6 4.6 0 0 1 9 2.1C21 15 12 20.5 12 20.5z" fill="#e11d48"/>'],
+  ['هدف', '<circle cx="12" cy="12" r="10" fill="#fff" stroke="#dc2626" stroke-width="2.2"/><circle cx="12" cy="12" r="6" fill="none" stroke="#dc2626" stroke-width="2.2"/><circle cx="12" cy="12" r="2.2" fill="#dc2626"/>'],
+  ['تنبيه', '<path d="M12 2.8L1.8 20.5h20.4z" fill="#f59e0b" stroke="#d97706" stroke-width="1" stroke-linejoin="round"/><path d="M12 9v5.5M12 17.3v.2" ' + W_ + '/>'],
+  ['ممتاز', '<path d="M7 21V10.5L11 3c1.6 0 2.6 1.3 2.2 2.9L12.5 9H19a2 2 0 0 1 2 2.3l-1.3 7.5a2.6 2.6 0 0 1-2.5 2.2z" fill="#2f4fd8"/><rect x="2.5" y="10.5" width="3.3" height="10.5" rx="1" fill="#2f4fd8"/>'],
+  ['نار', '<path d="M12 22c4.4 0 7-2.9 7-6.8 0-4.2-3.3-6.7-4.3-11.2C12.4 6 11 8.1 11 10.4 9.8 9.6 9.3 8.4 9.2 7 6.6 9 5 12 5 15.2 5 19.1 7.6 22 12 22z" fill="#f97316"/><path d="M12 22c-1.9 0-3.1-1.3-3.1-3.1 0-2.2 1.9-3.3 2.6-5.6 1.6 1.4 3.6 3 3.6 5.6 0 1.8-1.2 3.1-3.1 3.1z" fill="#fde047"/>'],
+  ['يمين', '<path d="M3.5 12h16M13.5 5.5L20 12l-6.5 6.5" stroke="#2f4fd8" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'],
+  ['يسار', '<path d="M20.5 12h-16M10.5 5.5L4 12l6.5 6.5" stroke="#2f4fd8" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'],
+  ['فوق', '<path d="M12 20.5v-16M5.5 10.5L12 4l6.5 6.5" stroke="#2f4fd8" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'],
+  ['تحت', '<path d="M12 3.5v16M5.5 13.5L12 20l6.5-6.5" stroke="#2f4fd8" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'],
+  ['قلم', '<path d="M4 20l1-4.2L16.2 4.6a2.1 2.1 0 0 1 3 3L8 18.8z" fill="#facc15" stroke="#a16207" stroke-width="1.3" stroke-linejoin="round"/><path d="M4 20l1-4.2 3 3z" fill="#334155"/>'],
+  ['ملاحظة', '<path d="M4 3.5h12l4 4V20.5H4z" fill="#fef3c7" stroke="#d97706" stroke-width="1.4" stroke-linejoin="round"/><path d="M7.5 10h9M7.5 13.5h9M7.5 17h6" stroke="#d97706" stroke-width="1.6" stroke-linecap="round"/>'],
+  ['كتاب', '<path d="M3 5.5c3-1.4 6-1.4 9 .5 3-1.9 6-1.9 9-.5V19c-3-1.4-6-1.4-9 .5-3-1.9-6-1.9-9-.5z" fill="#dbeafe" stroke="#2f4fd8" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 6v13.5" stroke="#2f4fd8" stroke-width="1.6"/>'],
+  ['ساعة', '<circle cx="12" cy="12" r="10" fill="#fff" stroke="#7c3aed" stroke-width="2.2"/><path d="M12 6.5V12l3.5 2.2" stroke="#7c3aed" stroke-width="2.2" stroke-linecap="round" fill="none"/>']
+];
+const stkUrl = body => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="192" height="192">' + body + '</svg>');
 const STAMPS = [['ممتاز', '#16a34a'], ['مهم', '#dc2626'], ['راجع', '#ea580c'], ['احفظ', '#7c3aed'], ['سؤال اختبار', '#2f4fd8'], ['فهمت ✓', '#0f766e']];
 function measure(v, s) { const m = document.createElement('canvas').getContext('2d'); m.font = s + 'px Plex, system-ui, sans-serif'; return Math.max(...v.split('\n').map(l => m.measureText(l).width)); }
 function textItem(v, x, y, s, c, how) {
@@ -1605,11 +1672,18 @@ function dropSticker(v, s, c) {
   setTool('lasso'); makeSel(i, [it]);
   say('حرّكه لمكانه، وكبّره أو صغّره من الأزرار');
 }
+function dropIcon(src) {
+  const i = currentPage(), [mx, my] = visibleMid(i), w = 70;
+  const it = { t: 'img', src, x: r1(Math.max(0, Math.min(U - w, mx - w / 2))), y: r1(Math.max(0, my - w / 2)), w, h: w };
+  record(i); (ink[i] = ink[i] || []).push(it); imgOf(src); drawInk(i); save();
+  setTool('lasso'); makeSel(i, [it]);
+  say('حرّكه لمكانه، وكبّره أو صغّره من الأزرار');
+}
 function openStickers(anchor) {
   closeMenus(); menu.textContent = '';
   mk('h5', '', menu, 'ستيكرات');
   const g = mk('div', 'stk', menu);
-  for (const e of STICKERS) { const b = mk('button', '', g, e); b.type = 'button'; b.onclick = () => { closeMenus(); dropSticker(e, 64, '#111111'); }; }
+  for (const [n, body] of STICKERS) { const b = mk('button', '', g); b.type = 'button'; b.title = n; const im = mk('img', '', b); im.src = stkUrl(body); im.alt = n; b.onclick = () => { closeMenus(); dropIcon(stkUrl(body)); }; }
   mk('h5', '', menu, 'أختام');
   const g2 = mk('div', 'stk stamps', menu);
   for (const [t, c] of STAMPS) { const b = mk('button', '', g2, t); b.type = 'button'; b.style.color = c; b.style.borderColor = c; b.onclick = () => { closeMenus(); dropSticker(t, 40, c); }; }
