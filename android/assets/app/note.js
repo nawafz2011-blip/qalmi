@@ -391,12 +391,14 @@ function sizes() {
 const DPR = () => window.devicePixelRatio || 1;
 function baseScale() { return Math.min(DPR(), Math.sqrt(3.2e6 / (baseW * baseW * ratio))); }
 function layout(resized) {
-  const oldW = baseW;
+  const oldW = baseW, oldPW = W;
   sizes();
-  const remount = resized && baseW !== oldW;
+  const remount = resized && baseW !== oldW, g = oldPW ? W / oldPW : 1;
   for (const p of pages) {
     p.el.style.width = W + 'px'; p.el.style.height = H + 'px'; p.el.style.marginBottom = GAP + 'px';
-    dropHd(p);
+    // after a zoom, keep the sharp picture we already have (stretched to the new size) until the new
+    // sharp one is ready, so the page never goes blurry in between
+    if (!remount && p.hd && p.hdR && Math.abs(g - 1) > 0.001) keepHd(p, g); else dropHd(p);
     if (remount && p.mounted) { unmount(p); }
   }
   observeAll();
@@ -482,7 +484,7 @@ let hdT = 0, hdGen = 0;
 // The sharp layer is drawn only once the page is still: while a finger is on the screen or the
 // page is still moving, nothing heavy runs, so scrolling and zooming stay smooth.
 let fingers = 0;
-function scheduleHd() { clearTimeout(hdT); hdT = setTimeout(renderHd, 200); }
+function scheduleHd() { clearTimeout(hdT); hdT = setTimeout(renderHd, 120); }
 function stopHd() { for (const p of pages) if (p.hdTask) { p.hdTask.cancel(); p.hdTask = null; } }
 function dropHd(p) {
   if (p.hdTask) { p.hdTask.cancel(); p.hdTask = null; }
@@ -491,7 +493,14 @@ function dropHd(p) {
   if (p.hlHd) { p.hlHd.width = 0; p.hlHd.remove(); p.hlHd = null; }
   p.hdR = null;
 }
+function keepHd(p, g) {
+  if (p.hdTask) { p.hdTask.cancel(); p.hdTask = null; }
+  const o = p.hdR, R = { x: o.x * g, y: o.y * g, w: o.w * g, h: o.h * g, d: o.d / g, stale: true };
+  for (const c of [p.hd, p.inkHd, p.hlHd]) if (c) { c.style.left = R.x + 'px'; c.style.top = R.y + 'px'; c.style.width = R.w + 'px'; c.style.height = R.h + 'px'; }
+  p.hdR = R; p.snap = null;
+}
 function renderHd() {
+  if (fingers === 0) { pan = null; pinch = null; }   // nothing touches the screen: never stay stuck waiting
   if (pinch || pan || fingers > 0 || S.pid !== null) { scheduleHd(); return; }
   const gen = ++hdGen, d = DPR(), box = sc.getBoundingClientRect();
   for (const p of pages) {
@@ -503,7 +512,7 @@ function renderHd() {
     const R = { x: Math.floor(Math.max(0, x1 - r.left - m)), y: Math.floor(Math.max(0, y1 - r.top - m)) };
     R.w = Math.ceil(Math.min(W, x2 - r.left + m)) - R.x; R.h = Math.ceil(Math.min(H, y2 - r.top + m)) - R.y;
     const o = p.hdR;
-    if (o && o.x <= x1 - r.left && o.y <= y1 - r.top && o.x + o.w >= x2 - r.left && o.y + o.h >= y2 - r.top) continue;
+    if (o && !o.stale && o.x <= x1 - r.left && o.y <= y1 - r.top && o.x + o.w >= x2 - r.left && o.y + o.h >= y2 - r.top) continue;
     hdPage(p, R, Math.min(d, Math.sqrt(6.5e6 / (R.w * R.h))), gen);
   }
 }
@@ -1045,15 +1054,7 @@ function endTouch(e) {
       const stale = performance.now() - (P.t || 0) > 90;
       if (!P.zoom && !stale) glide(P.vx || 0, P.vy || 0); else scheduleHd();
     } else {
-      // keep the exact spot of the page that was under the fingers under the fingers
-      const sr = sc.getBoundingClientRect(), i = Math.max(0, Math.min(N - 1, Math.floor((c[1] - PAD) / (H + GAP))));
-      const pr = pages[i].el.getBoundingClientRect();
-      const fx = (c[0] - (pr.left - sr.left + sc.scrollLeft)) / W, fy = (c[1] - (pr.top - sr.top + sc.scrollTop)) / H;
-      Z = Math.max(1, Math.min(5, Z * f));
-      layout();
-      const nr = pages[i].el.getBoundingClientRect();
-      sc.scrollLeft = nr.left - sr.left + sc.scrollLeft + fx * W - m[0];
-      sc.scrollTop = nr.top - sr.top + sc.scrollTop + fy * H - m[1];
+      zoomAt(Z * f, c, m);
     }
     return;
   }
@@ -1082,8 +1083,22 @@ function glide(vx, vy) {
 }
 sc.addEventListener('touchend', endTouch);
 sc.addEventListener('touchcancel', endTouch);
-$('zoom').onclick = () => { const c = currentPage(); Z = 1; layout(); sc.scrollLeft = 0; scrollToPage(c); };
-sc.addEventListener('wheel', e => { if (e.ctrlKey) { e.preventDefault(); const c = currentPage(); Z = Math.max(1, Math.min(5, Z * (e.deltaY < 0 ? 1.1 : 0.9))); layout(); scrollToPage(c); } }, { passive: false });
+// zoom to z keeping one spot of the page in place: c = that spot in scroll coordinates (before),
+// m = where it must end up on the screen (relative to the scroller)
+function zoomAt(z, c, m) {
+  m = m || [sc.clientWidth / 2, sc.clientHeight / 2];
+  c = c || [sc.scrollLeft + m[0], sc.scrollTop + m[1]];
+  const sr = sc.getBoundingClientRect(), i = Math.max(0, Math.min(N - 1, Math.floor((c[1] - PAD) / (H + GAP))));
+  const pr = pages[i].el.getBoundingClientRect();
+  const fx = (c[0] - (pr.left - sr.left + sc.scrollLeft)) / W, fy = (c[1] - (pr.top - sr.top + sc.scrollTop)) / H;
+  Z = Math.max(1, Math.min(5, z));
+  layout();
+  const nr = pages[i].el.getBoundingClientRect();
+  sc.scrollLeft = nr.left - sr.left + sc.scrollLeft + fx * W - m[0];
+  sc.scrollTop = nr.top - sr.top + sc.scrollTop + fy * H - m[1];
+}
+$('zoom').onclick = () => zoomAt(1);
+sc.addEventListener('wheel', e => { if (e.ctrlKey) { e.preventDefault(); const r = sc.getBoundingClientRect(); zoomAt(Z * (e.deltaY < 0 ? 1.1 : 0.9), null, [e.clientX - r.left, e.clientY - r.top]); } }, { passive: false });
 
 // ---------- page number, jumping ----------
 function currentPage() { const mid = sc.scrollTop + sc.clientHeight / 2 - PAD; return Math.max(0, Math.min(N - 1, Math.floor(mid / (H + GAP)))); }
