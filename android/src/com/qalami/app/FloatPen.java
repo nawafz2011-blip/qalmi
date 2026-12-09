@@ -134,8 +134,8 @@ public class FloatPen extends Service {
     }
 
     // ---------- writing on the screen ----------
-    TextView eyeB, erB;
-    final TextView[] colorBs = new TextView[5];
+    ImageView eyeB, erB;
+    final ImageView[] colorBs = new ImageView[5];
     static final int[] COLS = { 0xFFDC2626, 0xFF1D4ED8, 0xFF111111, 0xFFFFFFFF, 0x88FCD34D };
     int bs;
     WindowManager.LayoutParams barLp;
@@ -162,20 +162,16 @@ public class FloatPen extends Service {
         // the bar always fits the screen, even on a narrow phone: the buttons shrink to fit
         int n = 11, avail = Math.min(getResources().getDisplayMetrics().widthPixels, getResources().getDisplayMetrics().heightPixels) - dp(28);
         bs = Math.max(dp(30), Math.min(dp(46), avail / n - dp(4)));
-        TextView close = btn("✕", v -> closeDraw());
-        close.setTextColor(0xFFDC2626);
-        eyeB = btn("👁", v -> setThrough(!through));
+        btn(R.drawable.fp_close, v -> closeDraw());
+        eyeB = btn(R.drawable.fp_eye, v -> setThrough(!through));
         for (int i = 0; i < COLS.length; i++) {
             final int c = COLS[i], k = i;
-            TextView b = btn(i == 4 ? "🖍" : i == 3 ? "⚪" : "●", v -> { ink.color = c; ink.hl = k == 4; ink.erase = false; paintBar(); });
-            if (i < 3) b.setTextColor(c);
-            colorBs[i] = b;
+            colorBs[i] = btn(i == 4 ? R.drawable.fp_hl : 0, v -> { ink.color = c; ink.hl = k == 4; ink.erase = false; paintBar(); });
         }
-        erB = btn("⌫", v -> { ink.erase = !ink.erase; paintBar(); });
-        btn("↶", v -> ink.undo());
-        btn("🗑", v -> ink.clear());
-        TextView grip = btn("⠿", null);
-        grip.setTextColor(0xFF8A93AD);
+        erB = btn(R.drawable.fp_eraser, v -> { ink.erase = !ink.erase; paintBar(); });
+        btn(R.drawable.fp_undo, v -> ink.undo());
+        btn(R.drawable.fp_trash, v -> ink.clear());
+        ImageView grip = btn(R.drawable.fp_grip, null);
         grip.setOnTouchListener(new View.OnTouchListener() {
             float sx, sy; int ox, oy;
             @Override public boolean onTouch(View v, MotionEvent e) {
@@ -194,12 +190,12 @@ public class FloatPen extends Service {
         paintBar();
     }
 
-    TextView btn(String t, View.OnClickListener fn) {
-        TextView b = new TextView(this);
-        b.setText(t);
-        b.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, bs * 0.5f);
-        b.setGravity(Gravity.CENTER);
-        b.setTextColor(0xFF161A2B);
+    ImageView btn(int icon, View.OnClickListener fn) {
+        ImageView b = new ImageView(this);
+        if (icon != 0) b.setImageResource(icon);
+        b.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        int pd = Math.round(bs * 0.22f);
+        b.setPadding(pd, pd, pd, pd);
         if (fn != null) b.setOnClickListener(fn);
         LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(bs, bs);
         l.setMargins(dp(2), 0, dp(2), 0);
@@ -210,11 +206,18 @@ public class FloatPen extends Service {
     void paintBar() {
         for (int i = 0; i < colorBs.length; i++) {
             boolean sel = !ink.erase && ink.color == COLS[i] && ink.hl == (i == 4);
-            colorBs[i].setBackground(sel ? chip() : null);
+            if (i == 4) { colorBs[i].setBackground(sel ? chip() : null); continue; }
+            // a colour is a round dot; the chosen one gets a blue ring
+            GradientDrawable d = new GradientDrawable();
+            d.setShape(GradientDrawable.OVAL);
+            d.setColor(COLS[i]);
+            if (sel) d.setStroke(dp(3), 0xFF2F4FD8); else if (COLS[i] == 0xFFFFFFFF) d.setStroke(dp(1.5f), 0xFFB8C0D6);
+            int in = Math.round(bs * (sel ? 0.16f : 0.24f));
+            colorBs[i].setBackground(new android.graphics.drawable.InsetDrawable(d, in));
         }
         erB.setBackground(ink.erase ? chip() : null);
         eyeB.setBackground(through ? chip() : null);
-        eyeB.setText(through ? "🙈" : "👁");
+        eyeB.setImageResource(through ? R.drawable.fp_eye_off : R.drawable.fp_eye);
     }
 
     GradientDrawable chip() { GradientDrawable g = new GradientDrawable(); g.setShape(GradientDrawable.OVAL); g.setColor(0xFFE3E8F8); return g; }
