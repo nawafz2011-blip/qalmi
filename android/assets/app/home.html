@@ -102,6 +102,38 @@ h2 span{flex:1}
 .hw .hwt{flex:1;display:flex;flex-direction:column;gap:3px}.hw b{font-size:16px}.hw.done b{text-decoration:line-through;color:var(--soft)}
 .hw .due{font-size:13px;color:var(--soft)}.hw .due.late{color:#dc2626;font-weight:700}.hw .due.today{color:#ea580c;font-weight:700}.hw .due.soon{color:var(--accent);font-weight:700}
 .hw .del{all:unset;cursor:pointer;color:var(--soft);width:32px;height:32px;display:grid;place-items:center;border-radius:8px}
+.exform{display:flex;flex-direction:column;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:10px}
+.exform label{color:var(--soft);font-size:13px;font-weight:700}
+.exrow{display:flex;gap:8px;flex-wrap:wrap}
+.exform input,.exform textarea{flex:1;min-width:150px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:10px 12px;font:15px var(--font)}
+.exform input[type=date]{flex:none}
+.exform .add{align-self:flex-start;height:46px}
+.exam{background:var(--surface);border:1px solid var(--line);border-top:5px solid var(--c);border-radius:18px;padding:14px 16px;margin-top:14px}
+.exh{display:flex;align-items:center;gap:10px}.exh>div{flex:1}.exh b{display:block;font-size:18px}.exh small{color:var(--soft)}
+.exp{font-weight:700;color:var(--c)}
+.exh .del{all:unset;cursor:pointer;color:var(--soft);width:32px;height:32px;display:grid;place-items:center;border-radius:8px}
+.exbar{height:8px;border-radius:99px;background:var(--chip);margin:10px 0 4px;overflow:hidden}.exbar i{display:block;height:100%;background:var(--c);border-radius:99px}
+.exday h4{margin:12px 0 4px;font-size:14px;color:var(--soft)}.exday.today h4{color:var(--c)}
+.task{display:flex;align-items:center;gap:10px;padding:7px 4px;cursor:pointer}
+.task input{width:22px;height:22px;accent-color:var(--accent);flex:none}
+.task span{flex:1}.task.done span{text-decoration:line-through;color:var(--soft)}.task small{color:var(--soft);font-size:12px}
+.todayc{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:12px 16px;margin:0 0 16px}
+.todayc h3{margin:0 0 4px;font-size:17px}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.kpis div{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;text-align:center}
+.kpis b{display:block;font-size:22px}.kpis small{color:var(--soft)}
+.bars{display:flex;gap:10px;align-items:flex-end;height:220px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px 16px 10px;margin-top:14px}
+.bar{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}
+.bar i{width:100%;max-width:46px;background:var(--accent);border-radius:8px 8px 4px 4px;min-height:3px}
+.bar span{font-size:11px;color:var(--soft);white-space:nowrap}.bar small{font-size:12px;color:var(--soft)}
+.sth{font-size:16px;margin:22px 0 8px}
+.srow{display:flex;align-items:center;gap:10px;margin:8px 0}.srow span{width:110px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srow div{flex:1;height:14px;background:var(--chip);border-radius:99px;overflow:hidden}.srow i{display:block;height:100%;border-radius:99px}.srow b{width:80px;font-size:14px}
+.sy{cursor:default}.syrow{display:flex;gap:8px;margin-top:8px}
+.syrow input{flex:1;min-width:0;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;font:18px var(--font);direction:ltr;text-align:center;letter-spacing:2px}
+.syrow button{all:unset;cursor:pointer;padding:0 18px;border-radius:12px;background:var(--accent);color:#fff;font-weight:700}
+.sycode{margin-top:16px;background:var(--surface);border:2px dashed var(--accent);border-radius:18px;padding:18px;text-align:center}
+.sycode small{display:block;color:var(--soft)}.sycode b{display:block;font-size:44px;letter-spacing:6px;direction:ltr;color:var(--accent)}
 .bkrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:6px}
 .bkb{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:14px;padding:18px;border-radius:18px;background:var(--accent);color:#fff}
 .bkb.s{background:var(--surface);color:var(--ink);border:1px solid var(--line)}
@@ -162,9 +194,12 @@ h2 span{flex:1}
  <button class="nav" data-f="pdf"><svg class="i" viewBox="0 0 24 24"><path d="M4 5c3-1.5 5.5-1.5 8 0 2.5-1.5 5-1.5 8 0v14c-3-1.5-5.5-1.5-8 0-2.5-1.5-5-1.5-8 0zM12 5v14"/></svg>الكتب<em id="nPdf"></em></button>
  <button class="nav" data-f="sites"><svg class="i" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18zM3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9S9.5 5.5 12 3z"/></svg>المواقع</button>
  <button class="nav" data-f="hw"><svg class="i" viewBox="0 0 24 24"><path d="M9 5h10M9 12h10M9 19h10M4 5l1 1 2-2M4 12l1 1 2-2M4 19l1 1 2-2"/></svg>واجباتي<em id="nHw"></em></button>
+ <button class="nav" data-f="plan"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v15H4zM4 10h16M8 3v4M16 3v4M8 14l2 2 4-4"/></svg>خطة الاختبارات</button>
+ <button class="nav" data-f="stats"><svg class="i" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M21 20H3"/></svg>إحصائياتي</button>
  <button class="nav" data-f="tt"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v15H4zM4 10h16M9 10v10M14 10v10M8 3v4M16 3v4"/></svg>جدول الحصص</button>
  <button class="nav" data-f="mac"><svg class="i" viewBox="0 0 24 24"><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></svg>شاشة الماك</button>
  <button class="nav" data-f="bk"><svg class="i" viewBox="0 0 24 24"><path d="M7 18a5 5 0 0 1-.6-10A6.5 6.5 0 0 1 19 9.5a4.3 4.3 0 0 1-1 8.5zM12 11v6M9.5 13.5L12 11l2.5 2.5"/></svg>نسخة احتياطية</button>
+ <button class="nav" data-f="sync"><svg class="i" viewBox="0 0 24 24"><path d="M20 8a8 8 0 0 0-14.5-2.5M4 4v4h4M4 16a8 8 0 0 0 14.5 2.5M20 20v-4h-4"/></svg>مزامنة الأجهزة</button>
  <button class="nav" id="floatB"><svg class="i" viewBox="0 0 24 24"><path d="M4 20l4-1L19 8a2.1 2.1 0 0 0-3-3L5 16l-1 4zM17 15.5c1.5 0 3 .8 3 2.5s-1.5 2.5-3 2.5"/></svg>القلم العائم<em id="floatS"></em></button>
  <div class="fhead"><span>موادي</span><button class="link" id="addF">＋ مادة</button></div>
  <div id="folders"></div>
@@ -181,6 +216,7 @@ h2 span{flex:1}
   <h1 class="hello" id="hello"></h1>
   <p class="sub" id="subt"></p>
   <div class="bknag hide" id="bkNag"></div>
+  <div class="todayc hide" id="todayc"></div>
   <div class="nowc hide" id="nowc"></div>
   <div class="cont hide" id="cont"></div>
   <h2><span id="libH">ملاحظاتي</span><button class="sort hide" id="editF">تعديل المادة</button><button class="sort" id="sortB"></button></h2>
@@ -207,6 +243,31 @@ h2 span{flex:1}
   <p class="sub">اضغط على أي حصة واختر مادتها. وقت الحصة يفتح لك دفترها من الصفحة الرئيسية.</p>
   <div class="ttset"><label>عدد الحصص <input id="ttN" type="number" min="1" max="8"></label><label>مدة الحصة (دقيقة) <input id="ttLen" type="number" min="20" max="120"></label></div>
   <div class="ttwrap" id="tt"></div>
+ </div>
+ <div id="viewPlan" class="hide sec">
+  <h2><span>خطة الاختبارات</span></h2>
+  <form class="exform" id="exForm">
+   <label>المادة</label><div class="fchips" id="exF"></div>
+   <div class="exrow"><input id="exN" placeholder="اسم الاختبار، مثل: اختبار رياضيات الفترة الأولى" autocomplete="off"><input id="exD" type="date"></div>
+   <textarea id="exL" rows="4" placeholder="الدروس، كل درس في سطر:&#10;الدرس ١: الكسور&#10;الدرس ٢: النسبة والتناسب"></textarea>
+   <button class="add" type="submit">سوّ الخطة</button>
+  </form>
+  <p class="sub">أوزّع الدروس على الأيام قبل الاختبار، وآخر يوم للمراجعة. وأذكّرك كل يوم الساعة ٤:٣٠ العصر.</p>
+  <div id="planList"></div>
+ </div>
+ <div id="viewStats" class="hide sec">
+  <h2><span>إحصائياتي</span></h2>
+  <div id="stats"></div>
+ </div>
+ <div id="viewSync" class="hide sec">
+  <h2><span>مزامنة الأجهزة</span></h2>
+  <p class="sub">انقل ملاحظاتك بين التابلت والجوال. لازم الجهازين على نفس الواي فاي وفيهم قلمي. اللي أحدث في كل دفتر هو اللي يبقى، وما ينحذف شي.</p>
+  <div class="bkrow">
+   <button class="bkb" id="syHost"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01M2 9a14 14 0 0 1 20 0"/></svg><div><b>١. في الجهاز الأول: استقبل</b><small>يطلع لك رمز</small></div></button>
+   <div class="bkb s sy"><div><b>٢. في الجهاز الثاني: اكتب الرمز</b><div class="syrow"><input id="syIn" inputmode="numeric" placeholder="23-4821" autocomplete="off"><button id="syGo">زامن</button></div></div></div>
+  </div>
+  <div class="sycode hide"><small>اكتب هذا الرمز في الجهاز الثاني</small><b id="syCode"></b></div>
+  <p class="bkst" id="sySt"></p>
  </div>
  <div id="viewBk" class="hide sec">
   <h2><span>النسخة الاحتياطية</span></h2>
@@ -315,7 +376,7 @@ function render(){
  html+=list.map(it=>'<div class="card" data-o="'+esc(it.id)+'">'+cvHtml(it)+'<div class="t">'+esc(it.title)+'</div>'+((f=>f?'<span class="ftag" style="--c:'+esc(f.c)+'"><i class="dot" style="background:'+esc(f.c)+'"></i>'+esc(f.n)+'</span>':'')(fById(it.folder)))+'<div class="m"><span>'+(it.type==='notebook'?ar(it.pages||1)+' صفحة':'كتاب')+(it.opened?' · '+ago(it.opened):'')+'</span><button class="more" data-m="'+esc(it.id)+'" aria-label="خيارات"><svg class="i" viewBox="0 0 24 24"><path d="M6 12h.01M12 12h.01M18 12h.01"/></svg></button></div></div>').join('');
  if(!list.length&&(q||filter==='pdf'))html+='<p class="empty">'+(q?'ما فيه ملف بهالاسم.':'ما فيه كتب. نزّل كتابك من مدرستي أو استورد PDF.')+'</p>';
  $('lib').innerHTML=html;
- thumbs();renderFolders();nowCard();bkUi();
+ thumbs();renderFolders();nowCard();bkUi();todayCard();
 }
 let thBusy=false;
 async function thumbs(){
@@ -341,6 +402,109 @@ $('lib').addEventListener('click',e=>{
  const o=e.target.closest('[data-o]');if(o)Q.openDoc(o.dataset.o);
 });
 $('sortB').onclick=()=>{sortBy=sortBy==='title'?'opened':'title';localStorage.setItem('qalami:sort',sortBy);render()};
+// ---------- exam plan: spread the lessons over the days before the test ----------
+const EKEY='qalami:exams';
+const eLoad=()=>{try{return JSON.parse(localStorage.getItem(EKEY))||[]}catch(e){return[]}};
+const eSave=l=>{localStorage.setItem(EKEY,JSON.stringify(l));todayCard()};
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const DAYN=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+function dayLabel(s){const n=Math.round((dayStart(s+'T00:00')-dayStart(new Date()))/864e5);if(n===0)return'اليوم';if(n===1)return'بكرة';if(n===-1)return'أمس';return DAYN[new Date(s+'T00:00').getDay()]+' '+ar(new Date(s+'T00:00').getDate())+'/'+ar(new Date(s+'T00:00').getMonth()+1)}
+function makePlan(date,lessons){
+ let start=new Date();if(start.getHours()>=18)start=addDays(start,1);start=dayStart(start);
+ const exam=dayStart(date+'T00:00'),days=[];
+ for(let d=start;d<exam;d=addDays(d,1))days.push(ymd(d));
+ if(!days.length)days.push(ymd(start));
+ const review=days.length>=3?days.pop():null;   // the last day before the test is for a full review
+ const per=Math.ceil(lessons.length/days.length),out=[];
+ lessons.forEach((t,i)=>out.push({t,day:days[Math.min(days.length-1,Math.floor(i/per))],done:false}));
+ if(review)out.push({t:'مراجعة عامة لكل الدروس 🔁',day:review,done:false});
+ return out;
+}
+function planRemind(ex,on){
+ const days=[...new Set(ex.lessons.map(l=>l.day))];
+ for(const d of days){const k='plan-'+ex.id+'-'+d;try{Q.unremind(k)}catch(e){}
+  if(!on)continue;const todo=ex.lessons.filter(l=>l.day===d&&!l.done);if(!todo.length)continue;
+  const w=new Date(d+'T16:30');if(w<new Date())continue;
+  try{Q.remind(k,w.getTime(),'📅 مذاكرة اليوم: '+ex.n,todo.map(l=>l.t).join('، '))}catch(e){}}
+}
+function renderPlan(){
+ const box=$('planList'),l=eLoad().sort((a,b)=>a.date.localeCompare(b.date));box.textContent='';
+ folderChips($('exF'),exF,f=>{exF=f;const fo=fById(f);if(fo&&!$('exN').value)$('exN').value='اختبار '+fo.n});
+ if(!l.length){box.innerHTML='<p class="empty">ما عندك اختبارات. أضف اختبار فوق وأنا أوزّع لك الدروس على الأيام 📅</p>';return}
+ for(const ex of l){
+  const c=document.createElement('div'),fo=fById(ex.f),left=Math.round((dayStart(ex.date+'T00:00')-dayStart(new Date()))/864e5);
+  c.className='exam';c.style.setProperty('--c',fo?fo.c:'var(--accent)');
+  const done=ex.lessons.filter(x=>x.done).length;
+  c.innerHTML='<div class="exh"><div><b></b><small>'+dayLabel(ex.date)+' · '+(left>0?'باقي '+ar(left)+' يوم':left===0?'الاختبار اليوم! بالتوفيق 🤲':'خلص')+'</small></div><span class="exp">'+ar(done)+'/'+ar(ex.lessons.length)+'</span><button class="del" aria-label="احذف">✕</button></div><div class="exbar"><i style="width:'+Math.round(done/Math.max(1,ex.lessons.length)*100)+'%"></i></div>';
+  c.querySelector('b').textContent=ex.n;
+  const days=[...new Set(ex.lessons.map(x=>x.day))].sort();
+  for(const d of days){const g=document.createElement('div');g.className='exday'+(d===ymd(new Date())?' today':'');g.innerHTML='<h4>'+dayLabel(d)+'</h4>';
+   ex.lessons.forEach((x,i)=>{if(x.day!==d)return;const r=document.createElement('label');r.className='task'+(x.done?' done':'');r.innerHTML='<input type="checkbox"'+(x.done?' checked':'')+'><span></span>';r.querySelector('span').textContent=x.t;
+    r.querySelector('input').onchange=e=>{const L=eLoad(),E=L.find(y=>y.id===ex.id);E.lessons[i].done=e.target.checked;eSave(L);planRemind(E,true);renderPlan()};g.appendChild(r)});
+   c.appendChild(g)}
+  c.querySelector('.del').onclick=()=>{if(!confirm('أحذف خطة «'+ex.n+'»؟'))return;planRemind(ex,false);eSave(eLoad().filter(y=>y.id!==ex.id));renderPlan()};
+  box.appendChild(c);
+ }
+}
+let exF='';
+$('exForm').onsubmit=e=>{e.preventDefault();
+ const n=$('exN').value.trim()||'اختبار',date=$('exD').value,lessons=$('exL').value.split('\n').map(x=>x.trim()).filter(Boolean);
+ if(!date){$('exD').focus();return}if(!lessons.length){$('exL').focus();return}
+ const ex={id:Date.now().toString(36),n,f:exF,date,lessons:makePlan(date,lessons)};
+ const L=eLoad();L.push(ex);eSave(L);planRemind(ex,true);
+ $('exN').value='';$('exL').value='';renderPlan();
+ try{const it={id:'ex'+ex.id,t:n,due:date,done:false};const H=hwLoad();H.push(it);hwSave(H);hwRemind(it)}catch(x){}
+};
+(()=>{$('exD').value=ymd(addDays(new Date(),7))})();
+// today's study tasks on the home page
+function todayCard(){
+ const c=$('todayc'),t=ymd(new Date()),tasks=[];
+ for(const ex of eLoad())ex.lessons.forEach((x,i)=>{if(!x.done&&x.day<=t&&ex.date>=t)tasks.push({ex,x,i})});
+ if(!tasks.length||filter!=='all'||$('q').value){c.classList.add('hide');return}
+ c.classList.remove('hide');c.innerHTML='<h3>📅 مذاكرة اليوم</h3>';
+ for(const{ex,x,i}of tasks.slice(0,6)){const r=document.createElement('label');r.className='task';r.innerHTML='<input type="checkbox"><span></span><small></small>';r.querySelector('span').textContent=x.t;r.querySelector('small').textContent=ex.n+(x.day<t?' · متأخر':'');
+  r.querySelector('input').onchange=()=>{const L=eLoad(),E=L.find(y=>y.id===ex.id);E.lessons[i].done=true;eSave(L);planRemind(E,true)};c.appendChild(r)}
+}
+
+// ---------- study stats ----------
+function renderStats(){
+ let st={};try{st=JSON.parse(localStorage.getItem('qalami:stats'))||{}}catch(e){}
+ const days=[];for(let i=6;i>=0;i--)days.push(ymd(addDays(new Date(),-i)));
+ const tot=d=>Object.values(st[d]||{}).reduce((a,b)=>a+b,0),max=Math.max(30,...days.map(tot));
+ const fmt=m=>m>=60?ar(Math.floor(m/60))+' س '+(m%60?ar(m%60)+' د':''):ar(m)+' د';
+ const week=days.reduce((a,d)=>a+tot(d),0);let streak=0;for(let i=0;;i++){if(tot(ymd(addDays(new Date(),-i)))>=5)streak++;else if(i>0||tot(ymd(new Date()))>0)break;else continue;if(i>365)break}
+ const per={};for(const d of days)for(const f in st[d]||{})per[f]=(per[f]||0)+st[d][f];
+ let h='<div class="kpis"><div><b>'+fmt(week)+'</b><small>هالأسبوع</small></div><div><b>'+fmt(tot(days[6]))+'</b><small>اليوم</small></div><div><b>'+ar(streak)+' 🔥</b><small>أيام ورا بعض</small></div></div>';
+ h+='<div class="bars">'+days.map(d=>{const m=tot(d);return '<div class="bar"><span>'+(m?fmt(m):'')+'</span><i style="height:'+Math.round(m/max*100)+'%"></i><small>'+(d===days[6]?'اليوم':['أحد','اثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت'][new Date(d+'T00:00').getDay()])+'</small></div>'}).join('')+'</div>';
+ const subs=Object.entries(per).sort((a,b)=>b[1]-a[1]);
+ if(subs.length){h+='<h3 class="sth">حسب المادة (هالأسبوع)</h3>';const pm=subs[0][1];
+  for(const[f,m]of subs){const fo=fById(f);h+='<div class="srow"><span>'+esc(fo?fo.n:'بدون مادة')+'</span><div><i style="width:'+Math.round(m/pm*100)+'%;background:'+esc(fo?fo.c:'#94a3b8')+'"></i></div><b>'+fmt(m)+'</b></div>'}}
+ else h+='<p class="sub" style="margin-top:20px">لسا ما فيه مذاكرة مسجّلة. أي دقيقة تكتب أو تقرأ فيها في الدفاتر والكتب، أو تشغّل مؤقت المذاكرة، تنحسب هنا.</p>';
+ $('stats').innerHTML=h;
+}
+
+// ---------- sync two devices on the same Wi-Fi ----------
+function mergeLocal(json){
+ let o={};try{o=JSON.parse(json)}catch(e){return}
+ for(const k in o){if(!k.startsWith('qalami:'))continue;const mine=localStorage.getItem(k);
+  if(mine==null){localStorage.setItem(k,o[k]);continue}
+  try{const a=JSON.parse(mine),b=JSON.parse(o[k]);
+   if(Array.isArray(a)&&Array.isArray(b)&&b.every(x=>x&&x.id)){const ids=new Set(a.map(x=>x&&x.id));localStorage.setItem(k,JSON.stringify(a.concat(b.filter(x=>!ids.has(x.id)))));continue}
+   if(k==='qalami:stats'){for(const d in b){a[d]=a[d]||{};for(const f in b[d])a[d][f]=Math.max(a[d][f]||0,b[d][f])}localStorage.setItem(k,JSON.stringify(a))}
+  }catch(e){}
+ }
+}
+$('syHost').onclick=()=>{let r=null;try{r=JSON.parse(Q.syncHost(localDump())||'null')}catch(e){}
+ if(!r){$('sySt').textContent='⚠️ هذا الجهاز مو على واي فاي';return}
+ $('syCode').textContent=r.code;$('syCode').parentElement.classList.remove('hide');$('sySt').textContent='⏳ أنتظر الجهاز الثاني… (٥ دقايق)'};
+$('syGo').onclick=()=>{const c=$('syIn').value.trim();if(!c){$('syIn').focus();return}$('sySt').textContent='⏳ أتصل…';try{Q.syncJoin(c,localDump())}catch(e){}};
+window.qSync=(st,a)=>{
+ if(st==='busy'){$('sySt').textContent='⏳ أزامن… لا تقفل التطبيق';return}
+ $('syCode').parentElement.classList.add('hide');
+ if(st==='done'){mergeLocal(a);$('sySt').textContent='✓ تمت المزامنة! الجهازين صار فيهم نفس الملاحظات';render();renderSites();hwCount();return}
+ $('sySt').textContent='⚠️ '+a;
+};
 // ---------- backup ----------
 function localDump(){const o={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('qalami:')&&!k.startsWith('qalami:thumb:'))o[k]=localStorage.getItem(k)}return JSON.stringify(o)}
 function lastBk(){let t=0;try{t=Q.lastBackup()}catch(e){}return t}
@@ -360,10 +524,10 @@ window.qBackup=(st,a,b)=>{
   $('bkSt').textContent='✓ رجعت ملاحظاتك ('+ar(b)+' ملف)';render();renderSites();hwCount();return}
  $('bkSt').textContent='⚠️ '+a;
 };
-function showView(v){$('viewBk').classList.toggle('hide',v!=='bk');$('viewLib').classList.toggle('hide',v!=='lib');$('viewSites').classList.toggle('hide',v!=='sites');$('viewMac').classList.toggle('hide',v!=='mac');$('viewHw').classList.toggle('hide',v!=='hw');$('viewTt').classList.toggle('hide',v!=='tt')}
+function showView(v){$('viewBk').classList.toggle('hide',v!=='bk');$('viewPlan').classList.toggle('hide',v!=='plan');$('viewStats').classList.toggle('hide',v!=='stats');$('viewSync').classList.toggle('hide',v!=='sync');if(v!=='sync')try{Q.syncStop()}catch(e){}$('viewLib').classList.toggle('hide',v!=='lib');$('viewSites').classList.toggle('hide',v!=='sites');$('viewMac').classList.toggle('hide',v!=='mac');$('viewHw').classList.toggle('hide',v!=='hw');$('viewTt').classList.toggle('hide',v!=='tt')}
 document.querySelectorAll('.nav[data-f]').forEach(b=>b.onclick=()=>{
  document.querySelectorAll('.nav').forEach(x=>x.classList.toggle('on',x===b));
- const f=b.dataset.f,v=['sites','mac','hw','tt','bk'].includes(f)?f:'lib';showView(v);if(f==='hw')renderHw();if(f==='tt')renderTt();if(f==='bk')bkUi();
+ const f=b.dataset.f,v=['sites','mac','hw','tt','bk','plan','stats','sync'].includes(f)?f:'lib';showView(v);if(f==='hw')renderHw();if(f==='tt')renderTt();if(f==='bk')bkUi();if(f==='plan')renderPlan();if(f==='stats')renderStats();
  if(v==='lib'){filter=f;render()}
 });
 $('q').addEventListener('input',()=>{render();clearTimeout(sT);sT=setTimeout(deepSearch,350)});

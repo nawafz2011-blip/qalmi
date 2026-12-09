@@ -58,7 +58,7 @@ const ICON = {
   lasso: 'M12 4c4.7 0 8 2.4 8 5.5S16.7 15 12 15c-1.2 0-2.3-.2-3.3-.5M5.5 12.6C4.6 11.7 4 10.6 4 9.5 4 6.4 7.3 4 12 4M8 14c-1.5 1.5-1 4 1 5',
   temp: 'M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1',
   line: 'M5 19L19 5', rect: 'M4 6h16v12H4z', ellipse: 'M12 5c4.4 0 8 3.1 8 7s-3.6 7-8 7-8-3.1-8-7 3.6-7 8-7z', arrow: 'M5 19L19 5M10 5h9v9',
-  text: 'M5 6V4h14v2M12 4v16M9 20h6', mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21', split: 'M3 5h18v14H3zM12 5v14', image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 8.5h.01', ruler: 'M3 15.5L15.5 3 21 8.5 8.5 21zM7 12l2 2M10 9l2 2M13 6l2 2', clock: 'M12 4a8.5 8.5 0 1 0 0 17 8.5 8.5 0 1 0 0-17zM12 8.5v4.5l3 2M9.5 2h5', star: 'M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z', tpl: 'M4 4h16v16H4zM4 9h16M10 9v11', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 1 0 0-14zM20 20l-4-4', grip: 'M8 9h.01M12 9h.01M16 9h.01M8 15h.01M12 15h.01M16 15h.01'
+  text: 'M5 6V4h14v2M12 4v16M9 20h6', mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21', split: 'M3 5h18v14H3zM12 5v14', image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 8.5h.01', ruler: 'M3 15.5L15.5 3 21 8.5 8.5 21zM7 12l2 2M10 9l2 2M13 6l2 2', clock: 'M12 4a8.5 8.5 0 1 0 0 17 8.5 8.5 0 1 0 0-17zM12 8.5v4.5l3 2M9.5 2h5', toc: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01', speak: 'M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11', star: 'M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z', tpl: 'M4 4h16v16H4zM4 9h16M10 9v11', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 1 0 0-14zM20 20l-4-4', grip: 'M8 9h.01M12 9h.01M16 9h.01M8 15h.01M12 15h.01M16 15h.01'
 };
 
 // ---------- saving ----------
@@ -82,6 +82,8 @@ ib(tabsEl, 'إعادة', ICON.redo, () => redo());
 const embed = new URLSearchParams(location.search).has('embed');
 if (embed) document.body.classList.add('embed');
 const findBtn = ib(tabsEl, 'ابحث في الملف', ICON.search, () => openFind());
+const tocBtn = ib(tabsEl, 'فهرس الكتاب', ICON.toc, () => openToc());
+const readBtn = ib(tabsEl, 'اقرأ لي الصفحة', ICON.speak, () => readPage(readBtn));
 const splitBtn = ib(tabsEl, 'شاشتين', ICON.split, () => toggleSplit(splitBtn));
 const micBtn = ib(tabsEl, 'تسجيل الشرح', ICON.mic, () => openRecMenu(micBtn));
 const timerBtn = ib(tabsEl, 'مؤقت المذاكرة', ICON.clock, () => openTimerMenu(timerBtn));
@@ -790,7 +792,7 @@ function makeSel(page, items) {
   act('كبّر', () => grow(1.2));
   act('صغّر', () => grow(1 / 1.2));
   act('لوّن', () => { record(page); const c = slots[S.slot].c; S.sel.items.forEach(s => s.c = c); drawInk(page); save(); say('تلوّن'); });
-  if (S.sel.items.some(x => !x.t)) act('حوّل لكتابة', () => toText(page, S.sel.items));
+  if (S.sel.items.some(x => !x.t)) { act('حل ✨', () => solveInk(page, S.sel.items)); act('حوّل لكتابة', () => toText(page, S.sel.items)); }
   act('تم', () => clearSel());
   let drag = null;
   selEl.addEventListener('pointerdown', e => {
@@ -1821,7 +1823,130 @@ async function indexHandwriting(all, prog) {
 // quietly keep it up to date: one changed page a while after you stop writing (only with Gemini and internet)
 let hwT = 0;
 function hwSoon() { clearTimeout(hwT); hwT = setTimeout(() => { let k = ''; try { k = Q.aiKey(); } catch (e) {} if (k && navigator.onLine && document.visibilityState === 'visible') indexHandwriting(false); }, 45000); }
-const _save = save; save = function () { _save(); hwSoon(); };
+const _save = save; save = function () { _save(); hwSoon(); studyTick(); };
+
+// ---------- study stats: every minute you write, read or run the study timer counts, per subject ----------
+let lastMin = 0;
+function studyTick() {
+  if (document.hidden || !meta) return;
+  const m = Math.floor(Date.now() / 60000); if (m === lastMin) return; lastMin = m;
+  const d = new Date(), day = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const st = LS.get('stats', {}), f = meta.folder || '_';
+  (st[day] = st[day] || {})[f] = (st[day][f] || 0) + 1;
+  const keys = Object.keys(st).sort(); while (keys.length > 120) delete st[keys.shift()];
+  LS.set('stats', st);
+}
+setInterval(() => { if (TM && TM.mode === 'study') studyTick(); }, 20000);
+sc.addEventListener('scroll', () => studyTick(), { passive: true });
+
+// wrap text to a width (page units) for text items
+function wrapText(v, s, maxW) {
+  const m = document.createElement('canvas').getContext('2d'); m.font = s + 'px Plex, system-ui, sans-serif';
+  const out = [];
+  for (const para of String(v).split('\n')) {
+    let line = '';
+    for (const w of para.split(/\s+/)) { const t = line ? line + ' ' + w : w; if (line && m.measureText(t).width > maxW) { out.push(line); line = w; } else line = t; }
+    out.push(line);
+  }
+  return out.join('\n');
+}
+
+// ---------- solve the maths you wrote by hand, and write the steps under it ----------
+async function solveInk(page, items) {
+  const strokes = items.filter(x => !x.t); if (!strokes.length) return;
+  if (!window.QAI || !window.QAI.solve) { say('افتح المساعد مرة وحدة وفعّل Gemini'); return; }
+  const b = bounds(items), pad = 14, w = b[2] - b[0] + pad * 2, h = b[3] - b[1] + pad * 2;
+  const k = Math.min(4, 1400 / w), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+  const cx = c.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height);
+  cx.translate((pad - b[0]) * k, (pad - b[1]) * k); for (const s of items) drawItem(cx, s, k); cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalAlpha = 1;
+  say('أحل المسألة… ✨');
+  let txt = '';
+  try { txt = (await window.QAI.solve(c.toDataURL('image/jpeg', 0.9).split(',')[1])).trim(); }
+  catch (e) { say(e.message || 'ما قدرت أحلها'); return; }
+  if (!txt) { say('ما قدرت أقرأ المسألة'); return; }
+  const lined = meta.type !== 'pdf' && (meta.paper || 'lined') === 'lined';   // keep clear of the red margin line
+  const size = 22, PH = U * ratio, v = wrapText(txt, size, lined ? 830 : 880), lines = v.split('\n').length;
+  const it = textItem(v, lined ? 895 : 960, Math.min(PH - lines * size * 1.3 - 10, b[3] + 16), size, '#2f4fd8', 'right');
+  record(page); (ink[page] = ink[page] || []).push(it);
+  clearSel(); drawInk(page); save(); say('هذا الحل ✓ (تراجع لو ما تبيه)');
+}
+
+// ---------- read the page out loud ----------
+let reading = false;
+async function readPage(btn) {
+  if (reading) { window.QAI && QAI.stopRead(); return; }
+  if (!window.QAI || !window.QAI.read) { say('افتح المساعد مرة وحدة'); return; }
+  const i = currentPage(); let t = await pageText(i);
+  if (t.replace(/\s/g, '').length < 25) {
+    // a scanned page (a picture, no text): let Gemini read it first
+    say('أقرأ الصفحة… 👀');
+    try { t = await QAI.pageToText(await pageImage(i, 1500)); } catch (e) { say(e.message || 'هذي الصفحة صورة وما فيها نص أقدر أقراه'); return; }
+  }
+  if (!t.trim()) { say('ما لقيت كلام في هذي الصفحة'); return; }
+  reading = true; btn.classList.add('on'); say('🔊 أقرأ صفحة ' + ar(i + 1) + ' — اضغط مرة ثانية عشان توقف');
+  QAI.read(t, st => { if (st === 'done') { reading = false; btn.classList.remove('on'); } });
+}
+
+// ---------- the book's contents: lessons and chapters, tap to go ----------
+let tocCache = null;
+async function buildToc() {
+  if (tocCache) return tocCache;
+  const out = [];
+  try {
+    const ol = await pdf.getOutline();
+    const walk = async (list, lvl) => { for (const o of list || []) {
+      let pg = -1;
+      try { const dest = typeof o.dest === 'string' ? await pdf.getDestination(o.dest) : o.dest; if (dest && dest[0]) pg = await pdf.getPageIndex(dest[0]); } catch (e) {}
+      if (pg >= 0) out.push({ t: o.title, p: pg, l: lvl });
+      if (o.items && o.items.length && lvl < 2) await walk(o.items, lvl + 1);
+    } };
+    await walk(ol, 0);
+  } catch (e) {}
+  if (!out.length) {
+    // no contents saved in the file: find lesson and chapter titles on the pages
+    // book PDFs often keep Arabic letters out of order, so match the key word by its letters, not their order
+    const KEYS = ['الدرس', 'الوحدة', 'الفصل', 'درس', 'وحدة', 'فصل', 'lesson', 'unit', 'chapter'], srt = w => [...w.toLowerCase()].sort().join('');
+    const KS = KEYS.map(srt), TOP = new Set(['الوحدة', 'الفصل', 'وحدة', 'فصل', 'unit', 'chapter']);
+    const head = l => {
+      if (l.length > 80) return null;
+      const w = l.trim().split(/\s+/); if (w.length < 2) return null;
+      for (const k of [0, w.length - 1]) {
+        const j = KS.indexOf(srt(w[k])); if (j < 0) continue;
+        const rest = w.filter((_, n) => n !== k);
+        if (!rest.some(x => /[\d٠-٩]/.test(x)) && rest.length > 6) continue;   // a key word inside a normal sentence
+        return { t: (KEYS[j][0] === 'l' || KEYS[j][0] === 'u' || KEYS[j][0] === 'c' ? w[k] : KEYS[j]) + ' ' + rest.join(' '), top: TOP.has(KEYS[j]) };
+      }
+      return null;
+    };
+    for (let i = 0; i < N; i++) {
+      const lines = (await pageText(i)).split('\n').slice(0, 8);
+      let h = null; for (const l of lines) if ((h = head(l))) break;
+      if (h) out.push({ t: h.t, p: i, l: h.top ? 0 : 1 });
+      if (tocEl && i % 10 === 0) tocEl.querySelector('.findinfo').textContent = 'أدوّر على الدروس… ' + ar(i + 1) + ' / ' + ar(N);
+    }
+  }
+  return tocCache = out;
+}
+let tocEl = null;
+async function openToc() {
+  if (tocEl) { tocEl.remove(); tocEl = null; return; }
+  if (findEl) { findEl.remove(); findEl = null; }
+  closeMenus();
+  tocEl = mk('div', 'find', document.body);
+  const row = mk('div', 'findrow', tocEl); mk('b', 'toch', row, 'فهرس الكتاب');
+  ib(row, 'إغلاق', 'M6 6l12 12M18 6L6 18', () => { tocEl.remove(); tocEl = null; }, 'ib');
+  const info = mk('div', 'findinfo', tocEl, 'أجهّز الفهرس…'), list = mk('div', 'findlist', tocEl);
+  const toc = await buildToc(); if (!tocEl) return;
+  info.textContent = toc.length ? ar(toc.length) + ' عنوان' : 'ما لقيت دروس واضحة في هذا الكتاب';
+  const cur = currentPage();
+  for (const x of toc) {
+    const r = mk('button', 'findres' + (x.l ? ' sub' : ''), list); r.type = 'button';
+    mk('b', '', r, x.t); mk('span', '', r, 'صفحة ' + ar(x.p + 1));
+    r.onclick = () => { scrollToPage(x.p); flashPage(x.p); if (innerWidth < 700) { tocEl.remove(); tocEl = null; } };
+    if (x.p <= cur) r.dataset.here = 1;
+  }
+  const here = [...list.querySelectorAll('[data-here]')].pop(); if (here) { here.classList.add('cur'); here.scrollIntoView({ block: 'center' }); }
+}
 
 // ---------- locked notebooks open only with the fingerprint ----------
 function lockScreen() {
@@ -1843,6 +1968,7 @@ if (!meta) {
 } else {
   document.title = meta.title;
   if (!embed) renderTabs(); placeBar(); setEye(true); ui();
+  if (meta.type !== 'pdf') tocBtn.style.display = 'none';
   if (meta.type === 'notebook') {
     N = Math.max(1, meta.pages || 1);
     build();

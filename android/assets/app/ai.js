@@ -460,7 +460,7 @@ function plainForSpeech(t) {
     .replace(/[#*_`>]+/g, '').replace(/^\s*[-•]\s+/gm, '').replace(/\$+/g, '').replace(/\n{2,}/g, '\n').trim();
 }
 let spk = null;   // { btn, ctx, src }
-function spkReset() { if (spk && spk.btn) spk.btn.textContent = '🔊 اسمع'; if (spk && spk.src) try { spk.src.stop(); } catch (e) {} spk = null; }
+function spkReset() { if (spk && spk.cb) try { spk.cb('done'); } catch (e) {} if (spk && spk.btn) spk.btn.textContent = '🔊 اسمع'; if (spk && spk.src) try { spk.src.stop(); } catch (e) {} spk = null; }
 function stopSpeech() { try { Q.stopSpeak && Q.stopSpeak(); } catch (e) {} try { speechSynthesis.cancel(); } catch (e) {} spkReset(); }
 window.qTts = st => {
   if (!spk) return;
@@ -498,6 +498,72 @@ function speakBtn(a, reply) {
   };
 }
 
+// ---------- read any text out loud (used by «اقرأ لي الصفحة») ----------
+function readAloud(text, cb) {
+  stopSpeech();
+  const b = document.createElement('button');
+  spk = { btn: b, text: plainForSpeech(text), cb };
+  if (Q.speak) Q.speak(spk.text);
+  else if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(spk.text); u.lang = 'ar-SA'; u.onstart = () => qTts('start'); u.onend = () => qTts('done'); speechSynthesis.speak(u); }
+  else geminiVoice(spk.text);
+}
+async function pageToText(b64) {
+  if (!key()) throw new Error('هذي الصفحة صورة، وقراءتها تحتاج Gemini. حط المفتاح من المساعد ✨ ← ⚙');
+  if (!navigator.onLine) throw new Error('قراءة الصفحة تحتاج نت');
+  const sys = 'You copy the text of a school book page exactly, in reading order. Output only the text (Arabic or English), no comments. Skip page numbers and headers/footers. Write math in words a reader can say aloud.';
+  return await gemini([{ role: 'user', parts: [{ inline_data: { mime_type: 'image/jpeg', data: b64 } }, { text: 'اكتب نص هذي الصفحة.' }] }], sys, () => {}, new AbortController().signal);
+}
+
+// ---------- solve a maths problem written by hand ----------
+async function solve(b64) {
+  if (!key()) throw new Error('الحل يحتاج Gemini. حط المفتاح من المساعد ✨ ← ⚙');
+  if (!navigator.onLine) throw new Error('الحل يحتاج نت');
+  const sys = 'You are a patient maths teacher for a Saudi school student. The image is a problem the student wrote by hand. Solve it step by step in Arabic, the way Saudi school books do. Very short: one step per line, at most 8 lines, then the final answer on its own line starting with «الجواب:». Use plain text math with × ÷ = + − / √ ² ³ (no LaTeX, no markdown, no bold). If it is not a maths problem, say in one line what you read.';
+  return (await gemini([{ role: 'user', parts: [{ inline_data: { mime_type: 'image/jpeg', data: b64 } }, { text: 'حل هذي المسألة خطوة بخطوة.' }] }], sys, () => {}, new AbortController().signal)).replace(/\*\*|\$|`/g, '');
+}
+
+// ---------- a practice test made into a notebook: solve it with the pen, or export it as PDF and print ----------
+function wrapAr(v, s, maxW) {
+  const m = document.createElement('canvas').getContext('2d'); m.font = s + 'px Plex, system-ui, sans-serif';
+  const out = [];
+  for (const para of String(v).split('\n')) { let line = ''; for (const w of para.split(/\s+/)) { const t = line ? line + ' ' + w : w; if (line && m.measureText(t).width > maxW) { out.push(line); line = w; } else line = t; } out.push(line); }
+  return { v: out.join('\n'), n: out.length, w: Math.max(...out.map(l => m.measureText(l).width)) };
+}
+function examSheet() {
+  ask('سوّ لي ورقة اختبار تجريبي من هذا الدرس فقط (من صفحات الكتاب المرفقة)، مثل اختبارات المدرسة: ١٠ أسئلة متنوعة (٤ اختيار من متعدد بأربع خيارات، ٣ صح أو خطأ، ٣ أسئلة قصيرة أو مسائل). رد بـ JSON فقط بهذا الشكل بدون أي كلام ثاني:\n{"title":"اختبار …","questions":[{"type":"mcq","q":"…","options":["…","…","…","…"],"a":"…"},{"type":"tf","q":"…","a":"صح"},{"type":"short","q":"…","a":"…"}]}',
+    { show: 'سوّ لي ورقة اختبار للطباعة 📝', fresh: true, quiet: '📝 أجهّز ورقة الاختبار…', onDone: (reply, a) => {
+      let j = null; try { j = JSON.parse(reply.slice(reply.indexOf('{'), reply.lastIndexOf('}') + 1)); } catch (e) {}
+      if (!j || !Array.isArray(j.questions) || !j.questions.length) { a.classList.add('e'); a.innerHTML = md('ما طلعت الورقة صح. جرب مرة ثانية.'); return; }
+      let meta0 = {}; try { meta0 = N().meta || {}; } catch (e) {}
+      const title = (j.title || 'اختبار تجريبي').slice(0, 50);
+      let id = ''; try { id = Q.createNotebook(title, 'lined'); } catch (e) {}
+      if (!id) { a.classList.add('e'); a.innerHTML = md('ما قدرت أسوي الدفتر.'); return; }
+      const PH = 1414, X = 895, MAXW = 830, ink = {}; let pg = 0, y = 40;
+      const put = (v, s, c, gap) => {
+        const t = wrapAr(v, s, MAXW), h = t.n * s * 1.3;
+        if (y + h > PH - 50) { pg++; y = 50; }
+        (ink[pg] = ink[pg] || []).push({ t: 'text', c, s, x: X, y, rtl: true, v: t.v, bw: Math.round(t.w), bh: Math.round(h) });
+        y += h + (gap || 10);
+      };
+      put(title, 32, '#2f4fd8', 6);
+      put('الاسم: ..............................     الدرجة: ......... / ' + ar(j.questions.length), 22, '#64748b', 30);
+      const L = ['أ', 'ب', 'ج', 'د'];
+      j.questions.forEach((q, i) => {
+        put(ar(i + 1) + ') ' + q.q, 24, '#111111', 8);
+        if (q.type === 'mcq' && q.options) q.options.slice(0, 4).forEach((o, k) => put('     ' + L[k] + ') ' + o, 22, '#334155', 4));
+        else if (q.type === 'tf') put('     صح (   )        خطأ (   )', 22, '#334155', 4);
+        else y += 110;
+        y += 22;
+      });
+      pg++; y = 50;
+      put('الإجابات (لا تشوفها قبل ما تحل 🙈)', 28, '#16a34a', 20);
+      j.questions.forEach((q, i) => put(ar(i + 1) + ') ' + q.a, 22, '#111111', 8));
+      try { Q.saveInk(id, JSON.stringify(ink)); Q.setPages(id, pg + 1); if (meta0.folder) Q.setProp(id, 'folder', meta0.folder); } catch (e) {}
+      a.innerHTML = md('✓ سوّيت **' + title + '**: ' + ar(j.questions.length) + ' أسئلة في دفتر جديد، والإجابات في آخر صفحة.\nحلّها بالقلم، أو صدّرها PDF واطبعها.');
+      const b = el('button', 'spk', a, '📝 افتح الورقة'); b.type = 'button'; b.onclick = () => { try { location.href = 'note.html?id=' + id; } catch (e) {} };
+    } });
+}
+
 // ---------- quick buttons ----------
 const ACT = [
   ['اشرح الدرس', 'pri', () => ask('اشرح لي هذا الدرس كامل من صفحات الكتاب المرفقة: الفكرة الرئيسية، المفاهيم والقوانين، ومثال محلول على طريقة الكتاب. اذكر أرقام الصفحات.', { show: 'اشرح الدرس', fresh: true })],
@@ -508,6 +574,8 @@ const ACT = [
   ['راجع تظليلي 🖍️', 'pri', () => reviewHl()],
   ['لخّص', '', () => ask('لخّص لي الدرس في نقاط قصيرة للمراجعة قبل الاختبار، مع أهم القوانين/التعريفات.', { show: 'لخّص الدرس', fresh: true })],
   ['بطاقات حفظ 🗂️', '', () => cardsMenu()],
+  ['ورقة اختبار 📝', '', () => examSheet()],
+  ['ترجم 🔤', '', () => pick('ترجم', 'ترجم النص اللي في الجزء المحدد للعربي ترجمة واضحة. بعدها اكتب أهم الكلمات الصعبة فيه: الكلمة بالإنجليزي، نطقها بالحروف العربية، ومعناها. إذا النص عربي، اشرح معناه بكلمات أسهل.', false, 'ترجم هذا')],
   ['اختبرني', '', () => ask('اختبرني في هذا الدرس من الكتاب: اسألني ٥ أسئلة متنوعة (اختيار من متعدد، صح وخطأ، مسألة قصيرة) سؤال واحد كل مرة فقط. انتظر جوابي، صححه مع تعليل قصير من الدرس، ثم السؤال اللي بعده. في النهاية أعطني درجتي من ٥ ونصيحة. ابدأ بالسؤال الأول الآن.', { show: 'اختبرني', fresh: true })]
 ];
 for (const [t, c, f] of ACT) { const b = el('button', c, chips, t); b.onclick = f; }
@@ -576,7 +644,7 @@ function showDeck(deck) {
   no.onclick = () => { const k = queue.shift(); seen.add(k); queue.push(k); show(); };
   show(); log.scrollTop = log.scrollHeight;
 }
-async function pick(kind, prompt, vision) {
+async function pick(kind, prompt, vision, label) {
   const narrow = innerWidth <= 900; if (narrow) P.classList.remove('on');
   const r = await N().pickArea(); if (narrow) P.classList.add('on');
   if (!r) return;
@@ -584,7 +652,7 @@ async function pick(kind, prompt, vision) {
   const shot = await N().pageImage(r.page, 1200, r.crop);
   const txt = await N().pageText(r.page, r.crop);
   if (eng === 'local' && !txt) { bubble('u', kind === 'حل' ? 'حل هذا السؤال' : 'صحح حلي', shot); bubble('a e', 'ما قدرت أقرأ نص السؤال (صورة). العقل اللي بدون نت ما يشوف الصور، فعّل **Gemini** من ⚙.'); return; }
-  ask(prompt, { show: kind === 'حل' ? 'حل هذا السؤال' : 'صحح حلي', shot: eng === 'gemini' ? shot : null, extraText: txt, fresh: !hist.length, vision });
+  ask(prompt, { show: label || (kind === 'حل' ? 'حل هذا السؤال' : 'صحح حلي'), shot: eng === 'gemini' ? shot : null, extraText: txt, fresh: !hist.length, vision });
 }
 
 if (!memShow()) hello(); paintEng();
@@ -595,4 +663,4 @@ async function transcribe(b64) {
   const sys = 'You transcribe handwriting exactly. Output only the text written in the image, nothing else: no quotes, no explanations. Keep the original language (Arabic or English), line breaks, numbers and math symbols (use × ÷ = + − / and ² ³). If a word is unclear, write your best guess.';
   return await gemini([{ role: 'user', parts: [{ inline_data: { mime_type: 'image/jpeg', data: b64 } }, { text: 'اكتب النص المكتوب بخط اليد في الصورة بالضبط.' }] }], sys, () => {}, new AbortController().signal);
 }
-window.QAI = { toggle, ask, engine, lesson, transcribe };
+window.QAI = { toggle, ask, engine, lesson, transcribe, solve, pageToText, read: readAloud, stopRead: stopSpeech };

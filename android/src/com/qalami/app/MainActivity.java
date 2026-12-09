@@ -472,6 +472,8 @@ public class MainActivity extends Activity {
 
     // ---------- fingerprint lock for private notebooks ----------
     boolean floatAsked;
+    Sync sync;
+    Sync sync() { if (sync == null) sync = new Sync(lib, getCacheDir(), js -> runOnUiThread(() -> web.evaluateJavascript("window.qSync&&window.qSync(" + js + ")", null))); return sync; }
 
     // ---------- backup: everything (books, notebooks, recordings, settings) in one file ----------
     static final int RESTORE = 92;
@@ -637,6 +639,7 @@ public class MainActivity extends Activity {
     android.speech.tts.TextToSpeech tts;
     boolean ttsReady;
     String ttsPending;
+    volatile String ttsLast = "";
 
     void ttsEvent(String state) { if (web != null) web.evaluateJavascript("window.qTts&&window.qTts('" + state + "')", null); }
 
@@ -650,7 +653,7 @@ public class MainActivity extends Activity {
                 ttsReady = r >= 0;
                 tts.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener() {
                     @Override public void onStart(String u) { runOnUiThread(() -> ttsEvent("start")); }
-                    @Override public void onDone(String u) { runOnUiThread(() -> ttsEvent("done")); }
+                    @Override public void onDone(String u) { if (u.equals(ttsLast)) runOnUiThread(() -> ttsEvent("done")); }
                     @Override public void onError(String u) { runOnUiThread(() -> ttsEvent("done")); }
                 });
                 String p = ttsPending; ttsPending = null;
@@ -662,12 +665,16 @@ public class MainActivity extends Activity {
         tts.stop();
         // long answers are spoken in pieces (the engine has a length limit)
         int max = Math.max(500, android.speech.tts.TextToSpeech.getMaxSpeechInputLength() - 100), n = 0;
+        String pre = "q" + System.currentTimeMillis() + "-";
+        java.util.ArrayList<String> parts = new java.util.ArrayList<>();
         for (int i = 0; i < text.length(); ) {
             int e = Math.min(text.length(), i + max);
             if (e < text.length()) { int cut = Math.max(text.lastIndexOf('.', e), Math.max(text.lastIndexOf('\n', e), text.lastIndexOf('،', e))); if (cut > i + 50) e = cut + 1; }
-            tts.speak(text.substring(i, e), n == 0 ? android.speech.tts.TextToSpeech.QUEUE_FLUSH : android.speech.tts.TextToSpeech.QUEUE_ADD, null, "q" + n);
-            n++; i = e;
+            parts.add(text.substring(i, e));
+            i = e;
         }
+        ttsLast = pre + (parts.size() - 1);   // only the last piece finishing means "done"
+        for (String p : parts) { tts.speak(p, n == 0 ? android.speech.tts.TextToSpeech.QUEUE_FLUSH : android.speech.tts.TextToSpeech.QUEUE_ADD, null, pre + n); n++; }
     }
 
     @Override
@@ -913,6 +920,9 @@ public class MainActivity extends Activity {
             });
         }
 
+        @JavascriptInterface public String syncHost(String local) { return onApp ? sync().host(local) : null; }
+        @JavascriptInterface public void syncJoin(String code, String local) { if (onApp) sync().join(code, local); }
+        @JavascriptInterface public void syncStop() { if (onApp && sync != null) sync.stop(); }
         @JavascriptInterface public double lastBackup() { return getSharedPreferences("qalami", MODE_PRIVATE).getLong("lastBackup", 0); }
         @JavascriptInterface public boolean floatOn() { return FloatPen.on != null; }
         @JavascriptInterface public void floatPen(boolean want) {
