@@ -975,6 +975,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void speak(String text) { if (onApp) runOnUiThread(() -> { ttsLang = "ar"; say(text); }); }
         @JavascriptInterface public void speakLang(String text, String lang) { if (onApp) runOnUiThread(() -> { ttsLang = "en".equals(lang) ? "en" : "ar"; say(text); }); }
         @JavascriptInterface public void widget(String json) { if (onApp) Widget.save(MainActivity.this, json); }
+        @JavascriptInterface public String widgetTicks() { return onApp ? Widget.takeTicks(MainActivity.this) : "[]"; }
         @JavascriptInterface public String focusOn() { return onApp ? focus(true) : ""; }
         @JavascriptInterface public void focusOff() { if (onApp) focus(false); }
         @JavascriptInterface public void focusPerm() {

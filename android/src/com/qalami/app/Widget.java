@@ -17,6 +17,36 @@ import java.util.Calendar;
 /** Home-screen widget: today's study tasks, the next class and the minutes studied today. The app sends the data. */
 public class Widget extends AppWidgetProvider {
     static final int[] TASKS = { R.id.w_t0, R.id.w_t1, R.id.w_t2, R.id.w_t3 };
+    static final String TICK = "com.qalami.app.WTICK.";
+
+    @Override
+    public void onReceive(Context c, Intent in) {
+        String a = in.getAction();
+        if (a != null && a.startsWith(TICK)) {
+            try {
+                android.content.SharedPreferences p = c.getSharedPreferences("widget", Context.MODE_PRIVATE);
+                JSONObject d = new JSONObject(p.getString("data", "{}"));
+                JSONObject t = d.getJSONArray("tasks").getJSONObject(in.getIntExtra("i", -1));
+                boolean done = !t.optBoolean("d");
+                t.put("d", done);
+                JSONArray ticks = new JSONArray(p.getString("ticks", "[]"));
+                ticks.put(new JSONObject().put("id", t.optString("id")).put("d", done));
+                p.edit().putString("data", d.toString()).putString("ticks", ticks.toString()).apply();
+                AppWidgetManager m = AppWidgetManager.getInstance(c);
+                for (int id : m.getAppWidgetIds(new ComponentName(c, Widget.class))) m.updateAppWidget(id, build(c));
+            } catch (Exception ignored) { }
+            return;
+        }
+        super.onReceive(c, in);
+    }
+
+    /** the ticks made on the widget since the app last looked, then forget them */
+    static String takeTicks(Context c) {
+        android.content.SharedPreferences p = c.getSharedPreferences("widget", Context.MODE_PRIVATE);
+        String t = p.getString("ticks", "[]");
+        p.edit().remove("ticks").apply();
+        return t;
+    }
 
     static void save(Context c, String json) {
         c.getSharedPreferences("widget", Context.MODE_PRIVATE).edit().putString("data", json).apply();
@@ -53,6 +83,12 @@ public class Widget extends AppWidgetProvider {
                 v.setTextViewText(TASKS[i], s);
                 v.setTextColor(TASKS[i], done ? 0xff9aa3b5 : 0xff1f2937);
                 v.setViewVisibility(TASKS[i], View.VISIBLE);
+                // tap a task to tick it here; the app picks the change up next time it opens
+                String tid = o == null ? "" : o.optString("id");
+                if (!tid.isEmpty()) {
+                    Intent tick = new Intent(c, Widget.class).setAction(TICK + i).putExtra("i", i);
+                    v.setOnClickPendingIntent(TASKS[i], PendingIntent.getBroadcast(c, 100 + i, tick, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+                }
             } else v.setViewVisibility(TASKS[i], View.GONE);
         }
         if (n == 0) {

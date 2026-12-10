@@ -8,12 +8,12 @@ body{background:var(--bg);min-height:100vh}
 button{cursor:pointer;color:inherit}
 svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .app{display:grid;grid-template-columns:250px 1fr;min-height:100vh}
-.side{position:sticky;top:0;height:100vh;background:var(--chrome);border-left:1px solid var(--line);padding:22px 14px;display:flex;flex-direction:column;gap:4px}
+.side{position:sticky;top:0;height:100vh;overflow-y:auto;box-sizing:border-box;background:var(--chrome);border-left:1px solid var(--line);padding:22px 14px;display:flex;flex-direction:column;gap:2px}
 .brand{display:flex;align-items:center;gap:10px;padding:0 8px 18px}
 .logo{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,#4f6bff,#2a3fc4);display:grid;place-items:center;color:#fff;box-shadow:0 6px 16px rgba(47,79,216,.35)}
 .logo svg{width:24px;height:24px}
 .brand b{font-size:24px;font-weight:700}
-.nav{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:12px;height:46px;padding:0 12px;border-radius:12px;font-weight:600;color:var(--soft);cursor:pointer}
+.nav{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:12px;height:40px;padding:0 12px;border-radius:12px;font-weight:600;color:var(--soft);cursor:pointer}
 .nav.on{background:var(--surface);color:var(--accent);box-shadow:0 1px 3px rgba(16,24,64,.08)}
 .nav em{margin-inline-start:auto;font-style:normal;font-size:13px;background:var(--chip);color:var(--soft);border-radius:99px;padding:0 9px;line-height:22px}
 .side .grow{flex:1}
@@ -105,7 +105,7 @@ h2 span{flex:1}
 .focusb{display:flex;align-items:center;gap:12px;background:#0f172a;color:#fff;border-radius:16px;padding:10px 16px;margin:0 0 14px;font-weight:700}
 .focusb button{all:unset;cursor:pointer;margin-inline-start:auto;background:#7c3aed;padding:7px 14px;border-radius:10px}
 .tcards{all:unset;box-sizing:border-box;width:100%;display:flex;gap:10px;align-items:center;padding:7px 4px;cursor:pointer;font-weight:600}.tcards span{flex:1}
-.gnum{flex:none!important;width:90px!important;min-width:0!important;text-align:center;direction:ltr}.gof{align-self:center;color:var(--soft)}
+.grrow #grN{flex:1 1 100%}.gnum{flex:none!important;width:90px!important;min-width:0!important;text-align:center;direction:ltr}.gof{align-self:center;color:var(--soft)}
 .grs{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-top:16px}
 .grc{background:var(--surface);border:1px solid var(--line);border-top:5px solid var(--c);border-radius:18px;padding:14px 16px}
 .grc h4{margin:0 0 8px;font-size:18px;display:flex;justify-content:space-between}.grc h4 em{font-style:normal;color:var(--c)}
@@ -123,11 +123,12 @@ h2 span{flex:1}
 .btns{display:flex;gap:10px;margin-top:16px}
 .btns button{all:unset;flex:1;text-align:center;padding:13px 0;border-radius:16px;font-weight:700;font-size:17px;color:#fff;cursor:pointer}
 .btns small{display:block;font-weight:500;opacity:.9;font-size:13px}
-@media(max-width:700px){.fc{flex-direction:column-reverse}.dside{width:100%}}
+@media(max-width:700px){.fc{flex-direction:column-reverse;align-items:stretch}.dside{width:100%}.flash{min-height:240px}.flash .q{font-size:22px}}
 .rp{display:grid;grid-template-columns:1.3fr 1fr;gap:16px}
 .rc{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px 18px}.rc h4{margin:0 0 10px;font-size:18px}
 .li{display:flex;gap:10px;padding:6px 0;font-size:15.5px;align-items:center}.li em{font-style:normal;flex:none;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-size:14px;color:#fff}
 .rc.big{text-align:center}.rc.big b{display:block;font-size:36px;color:var(--accent);margin-top:8px}.rc.big small{display:block;color:var(--soft);margin-bottom:6px}
+.dark .ai{background:linear-gradient(135deg,#2e1065,#1e1b4b);color:#e0e7ff}
 .ai{background:linear-gradient(135deg,#ede9fe,#e0e7ff);color:#1e1b4b;border-radius:18px;padding:14px 18px;font-size:16px;line-height:1.8;margin-top:16px}
 @media(max-width:700px){.rp{grid-template-columns:1fr}}
 .shq{display:flex;gap:18px;align-items:center;flex-wrap:wrap}#shQr{width:220px;height:220px;flex:none;background:#fff;border-radius:16px}#shQr svg{width:100%;height:100%}
@@ -208,13 +209,15 @@ h2 span{flex:1}
 @media (max-width:760px){
  #folders{flex-direction:row;max-height:none;overflow:visible}
  .fhead{padding:0 6px;flex:none}
- .app{grid-template-columns:1fr}
+ .app{grid-template-columns:1fr;grid-template-rows:auto 1fr}
  .side{position:sticky;height:auto;flex-direction:row;padding:10px;z-index:5;overflow-x:auto;border-left:0;border-bottom:1px solid var(--line)}
  .brand,.side .grow,.side small{display:none}
  .nav{height:40px;flex:none}
  main{padding:16px}
  .mfoot{display:block}
 }
+.side>*{flex-shrink:0}
+.navh{display:block;margin:12px 0 2px;font-weight:700;color:var(--soft)}
 .mfoot{display:none;text-align:center;color:var(--soft);font-size:14px;margin:28px 0 10px}
 </style></head><body>
 <div class="app">
@@ -224,12 +227,14 @@ h2 span{flex:1}
  <button class="nav" data-f="notebook"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h12v18H6zM9 3v18M12 8h4"/></svg>الدفاتر<em id="nNb"></em></button>
  <button class="nav" data-f="pdf"><svg class="i" viewBox="0 0 24 24"><path d="M4 5c3-1.5 5.5-1.5 8 0 2.5-1.5 5-1.5 8 0v14c-3-1.5-5.5-1.5-8 0-2.5-1.5-5-1.5-8 0zM12 5v14"/></svg>الكتب<em id="nPdf"></em></button>
  <button class="nav" data-f="sites"><svg class="i" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18zM3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9S9.5 5.5 12 3z"/></svg>المواقع</button>
+ <small class="navh">مذاكرتي</small>
  <button class="nav" data-f="hw"><svg class="i" viewBox="0 0 24 24"><path d="M9 5h10M9 12h10M9 19h10M4 5l1 1 2-2M4 12l1 1 2-2M4 19l1 1 2-2"/></svg>واجباتي<em id="nHw"></em></button>
  <button class="nav" data-f="plan"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v15H4zM4 10h16M8 3v4M16 3v4M8 14l2 2 4-4"/></svg>خطة الاختبارات</button>
  <button class="nav" data-f="stats"><svg class="i" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M21 20H3"/></svg>إحصائياتي</button>
  <button class="nav" data-f="grades"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg>درجاتي</button>
  <button class="nav" data-f="cards"><svg class="i" viewBox="0 0 24 24"><path d="M7 4h12v14H7zM4 7v13h12"/></svg>مراجعة البطاقات<em id="nCards"></em></button>
  <button class="nav" data-f="report"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/></svg>تقريري الأسبوعي</button>
+ <small class="navh">أدوات</small>
  <button class="nav" data-f="tt"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v15H4zM4 10h16M9 10v10M14 10v10M8 3v4M16 3v4"/></svg>جدول الحصص</button>
  <button class="nav" data-f="mac"><svg class="i" viewBox="0 0 24 24"><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></svg>شاشة الماك</button>
  <button class="nav" data-f="bk"><svg class="i" viewBox="0 0 24 24"><path d="M7 18a5 5 0 0 1-.6-10A6.5 6.5 0 0 1 19 9.5a4.3 4.3 0 0 1-1 8.5zM12 11v6M9.5 13.5L12 11l2.5 2.5"/></svg>نسخة احتياطية</button>
@@ -308,7 +313,7 @@ h2 span{flex:1}
   <h2><span>درجاتي</span></h2>
   <form class="exform" id="grForm">
    <label>المادة</label><div class="fchips" id="grF"></div>
-   <div class="exrow"><input id="grN" placeholder="وش هو؟ مثل: اختبار الفترة الأولى" autocomplete="off"><input id="grG" class="gnum" inputmode="decimal" placeholder="درجتك" autocomplete="off"><span class="gof">من</span><input id="grM" class="gnum" inputmode="decimal" value="20" autocomplete="off"></div>
+   <div class="exrow grrow"><input id="grN" placeholder="وش هو؟ مثل: اختبار الفترة الأولى" autocomplete="off"><input id="grG" class="gnum" inputmode="decimal" placeholder="درجتك" autocomplete="off"><span class="gof">من</span><input id="grM" class="gnum" inputmode="decimal" value="20" autocomplete="off"></div>
    <button class="add" type="submit">أضف الدرجة</button>
   </form>
   <div id="grK"></div><div id="grList"></div>
@@ -415,6 +420,7 @@ function cvHtml(it){
  return '<div class="cv pdf" data-th="'+esc(it.id)+'">'+(th?'<img src="'+th+'" alt="">':'<div class="ph">PDF</div>')+'<span class="badge">PDF</span></div>';
 }
 function render(){
+ try{widgetTicks()}catch(e){}
  try{items=JSON.parse(Q.list())}catch(e){items=[]}
  $('nAll').textContent=ar(items.length);$('nNb').textContent=ar(items.filter(x=>x.type==='notebook').length);$('nPdf').textContent=ar(items.filter(x=>x.type==='pdf').length);
  const h=new Date().getHours();$('hello').textContent=h<12?'صباح الخير':'مساء الخير';
@@ -520,12 +526,15 @@ $('exForm').onsubmit=e=>{e.preventDefault();
 function todayCard(){
  const c=$('todayc'),t=ymd(new Date()),tasks=[];
  for(const ex of eLoad())ex.lessons.forEach((x,i)=>{if(!x.done&&x.day<=t&&ex.date>=t)tasks.push({ex,x,i})});
+ const tm=ymd(addDays(new Date(),1)),hws=hwLoad().filter(h=>!h.done&&h.due&&h.due<=tm);
  const due=dueCount();cardsBadge();widgetPush();
- if((!tasks.length&&!due)||filter!=='all'||$('q').value){c.classList.add('hide');return}
+ if((!tasks.length&&!due&&!hws.length)||filter!=='all'||$('q').value){c.classList.add('hide');return}
  c.classList.remove('hide');c.innerHTML='<h3>📅 مذاكرة اليوم</h3>';
  if(due){const b=document.createElement('button');b.className='task tcards';b.innerHTML='🗂️ <span>راجع بطاقاتك</span><small>'+ar(due)+' بطاقة</small>';b.onclick=()=>document.querySelector('.nav[data-f="cards"]').click();c.appendChild(b)}
  for(const{ex,x,i}of tasks.slice(0,6)){const r=document.createElement('label');r.className='task';r.innerHTML='<input type="checkbox"><span></span><small></small>';r.querySelector('span').textContent=x.t;r.querySelector('small').textContent=ex.n+(x.day<t?' · متأخر':'');
   r.querySelector('input').onchange=()=>{const L=eLoad(),E=L.find(y=>y.id===ex.id);E.lessons[i].done=true;E.lessons[i].at=ymd(new Date());eSave(L);planRemind(E,true)};c.appendChild(r)}
+ for(const h of hws.slice(0,4)){const r=document.createElement('label');r.className='task';r.innerHTML='<input type="checkbox"><span></span><small></small>';r.querySelector('span').textContent='📚 '+h.t;r.querySelector('small').textContent=h.due<t?'واجب متأخر':h.due===t?'واجب اليوم':'واجب بكرة';
+  r.querySelector('input').onchange=()=>{const L=hwLoad(),x=L.find(y=>y.id===h.id);x.done=true;hwSave(L);hwRemind(x);todayCard()};c.appendChild(r)}
 }
 
 // ---------- study stats ----------
@@ -710,11 +719,21 @@ function renderReport(){
  try{Q.remind('weekly',t.getTime(),'📊 تقريرك الأسبوعي جاهز','شوف كم ذاكرت هالأسبوع، وإيش خلّصت وإيش باقي عليك')}catch(e){}})();
 
 // ---------- the home-screen widget: today's tasks, the next class, minutes studied ----------
+// ticks made on the widget while the app was closed
+function widgetTicks(){
+ let l=[];try{l=JSON.parse(Q.widgetTicks()||'[]')}catch(e){}if(!l.length)return;
+ const E=eLoad(),H=hwLoad();
+ for(const k of l){const p=String(k.id).split(':');
+  if(p[0]==='p'){const ex=E.find(x=>x.id===p[1]),x=ex&&ex.lessons[+p[2]];if(x){x.done=!!k.d;x.at=k.d?ymd(new Date()):''}}
+  if(p[0]==='h'){const h=H.find(x=>x.id===p[1]);if(h)h.done=!!k.d}}
+ localStorage.setItem(EKEY,JSON.stringify(E));hwSave(H);
+ for(const ex of E)planRemind(ex,true);for(const h of H)hwRemind(h);
+}
 function widgetPush(){
  if(!Q.widget)return;
  const t=ymd(new Date()),tasks=[];
- for(const ex of eLoad())for(const x of ex.lessons)if(x.day===t||(!x.done&&x.day<t&&ex.date>=t))tasks.push({t:x.t,d:!!x.done});
- for(const h of hwLoad())if(h.due&&h.due<=ymd(addDays(new Date(),1))&&(!h.done||h.due===t))tasks.push({t:'واجب: '+h.t,d:!!h.done});
+ for(const ex of eLoad())ex.lessons.forEach((x,i)=>{if(x.day===t||(!x.done&&x.day<t&&ex.date>=t))tasks.push({id:'p:'+ex.id+':'+i,t:x.t,d:!!x.done})});
+ for(const h of hwLoad())if(h.due&&h.due<=ymd(addDays(new Date(),1))&&(!h.done||h.due===t))tasks.push({id:'h:'+h.id,t:'واجب: '+h.t,d:!!h.done});
  const n=dueCount();if(n)tasks.push({t:'🗂️ بطاقات للمراجعة ('+ar(n)+')',d:false});
  const tt=ttLoad(),days={};for(let di=0;di<5;di++){days[di]=[];(tt.days[di]||[]).forEach((fid,p)=>{const f=fById(fid);if(f&&tt.times[p])days[di].push({s:mins(tt.times[p]),n:f.n,e:mins(tt.times[p])+tt.len})})}
  const st=stLoad();
