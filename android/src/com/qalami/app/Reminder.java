@@ -71,6 +71,10 @@ public class Reminder extends BroadcastReceiver {
         if (android.os.Build.VERSION.SDK_INT >= 26)
             nm.createNotificationChannel(new NotificationChannel(CH, "الواجبات", NotificationManager.IMPORTANCE_HIGH));
         Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        String k0 = in.getStringExtra("key");
+        // open the right page: the weekly report, the exam plan, or the homework list
+        String view = k0 == null ? null : k0.startsWith("weekly") ? "report" : k0.startsWith("plan-") ? "plan" : k0.startsWith("hw-") ? "hw" : null;
+        if (view != null) open.setData(android.net.Uri.parse(MainActivity.HOME + "?v=" + view));
         PendingIntent tap = PendingIntent.getActivity(c, 1, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b = android.os.Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CH) : new Notification.Builder(c);
         b.setSmallIcon(R.drawable.ic_notify).setContentTitle(in.getStringExtra("title")).setContentText(in.getStringExtra("text"))

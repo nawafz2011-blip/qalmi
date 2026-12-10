@@ -1447,17 +1447,26 @@ function beep(n) {
   } catch (e) {}
   if (navigator.vibrate) try { navigator.vibrate([200, 120, 200]); } catch (e) {}
 }
-function startTimer(study, rest) { TM = { mode: 'study', study, rest, end: Date.now() + study * 60000, round: 1 }; LS.set('timer', TM); runTimer(); say('بدأت المذاكرة 📚 ' + ar(study) + ' دقيقة'); }
-function stopTimer() { TM = null; LS.set('timer', null); clearInterval(tmTick); if (tmEl) { tmEl.remove(); tmEl = null; } timerBtn.classList.remove('on'); }
+function startTimer(study, rest) {
+  if (TM && TM.focus) try { QalamiApp.focusOff(); } catch (e) {}
+  const focus = !!LS.get('focusmode', false);
+  TM = { mode: 'study', study, rest, end: Date.now() + study * 60000, round: 1, focus, focusN: 3 }; LS.set('timer', TM); runTimer();
+  if (focus) focusStart(); else say('بدأت المذاكرة 📚 ' + ar(study) + ' دقيقة');
+}
+function stopTimer() {
+  if (TM && TM.focus) try { QalamiApp.focusOff(); } catch (e) {}
+  TM = null; LS.set('timer', null); clearInterval(tmTick); if (tmEl) { tmEl.remove(); tmEl = null; } if (fvEl) { fvEl.remove(); fvEl = null; } timerBtn.classList.remove('on');
+}
 function runTimer() {
   if (!TM) return;
-  if (!tmEl) { tmEl = mk('button', 'timer', document.body); tmEl.type = 'button'; tmEl.onclick = () => openTimerMenu(tmEl); }
+  if (!tmEl) { tmEl = mk('button', 'timer', document.body); tmEl.type = 'button'; tmEl.onclick = () => { if (TM && TM.focus) showFocus(); else openTimerMenu(tmEl); }; }
   timerBtn.classList.add('on');
   const tick = () => {
     if (!TM) return;
     let left = TM.end - Date.now();
     if (left <= 0) {
       beep(3);
+      if (TM.mode === 'study' && TM.focus && TM.round >= (TM.focusN || 3)) { const n = TM.round; stopTimer(); big('خلّصت ' + ar(n) + ' جلسات تركيز 🎉 أحسنت!'); return; }
       if (TM.mode === 'study') { TM.mode = 'rest'; TM.end = Date.now() + TM.rest * 60000; big('خلّصت جولة ' + ar(TM.round) + ' 👏 خذ راحة ' + ar(TM.rest) + ' دقايق ☕'); }
       else { TM.mode = 'study'; TM.round++; TM.end = Date.now() + TM.study * 60000; big('يلا نرجع نذاكر 💪 جولة ' + ar(TM.round)); }
       LS.set('timer', TM); left = TM.end - Date.now();
@@ -1465,6 +1474,7 @@ function runTimer() {
     const m = Math.floor(left / 60000), sc2 = Math.floor(left / 1000) % 60;
     tmEl.textContent = (TM.mode === 'study' ? '📚 مذاكرة ' : '☕ راحة ') + ar(m) + ':' + ar(String(sc2).padStart(2, '0'));
     tmEl.classList.toggle('rest', TM.mode === 'rest');
+    if (TM.focus) { tmEl.textContent = '🔕 ' + tmEl.textContent; paintFocus(); }
   };
   clearInterval(tmTick); tmTick = setInterval(tick, 1000); tick();
 }
@@ -1475,6 +1485,9 @@ function openTimerMenu(anchor) {
   menuItem('٢٥ دقيقة مذاكرة + ٥ راحة', ICON.clock, TM && TM.study === 25, () => { closeMenus(); startTimer(25, 5); });
   menuItem('٤٥ دقيقة مذاكرة + ١٠ راحة', ICON.clock, TM && TM.study === 45, () => { closeMenus(); startTimer(45, 10); });
   menuItem('١٥ دقيقة مذاكرة + ٣ راحة', ICON.clock, TM && TM.study === 15, () => { closeMenus(); startTimer(15, 3); });
+  const fm = !!LS.get('focusmode', false);
+  menuItem('🔕 وضع التركيز: ' + (fm ? 'شغّال' : 'طافي'), null, fm, () => { LS.set('focusmode', !fm); openTimerMenu(anchor); if (!fm) say('المرة الجاية: قلمي يتثبّت على الشاشة ويسكّت الإشعارات'); });
+  if (TM && TM.focus) menuItem('افتح شاشة التركيز', null, false, () => { closeMenus(); showFocus(); });
   if (TM) menuItem('وقّف المؤقت', null, false, () => { closeMenus(); stopTimer(); say('وقف المؤقت'); });
   showMenu(anchor.closest && anchor.closest('.tabs') ? anchor : timerBtn);
 }
@@ -1960,6 +1973,126 @@ function lockScreen() {
   b.onclick = () => Q.unlock(id);
   setTimeout(() => b.click(), 150);
 }
+
+// ---------- focus mode: the study timer pins Qalami and silences notifications until you finish ----------
+let fvEl = null;
+function focusSubject() { const f = (LS.get('folders', []) || []).find(x => x.id === meta.folder); return (f ? f.n + ' · ' : '') + (meta.title || ''); }
+function todayMins() { const d = new Date(), k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); return Object.values((LS.get('stats', {}) || {})[k] || {}).reduce((a, b) => a + b, 0); }
+function focusStart() {
+  let r = ''; try { r = QalamiApp.focusOn(); } catch (e) {}
+  TM.dnd = r === 'ok'; LS.set('timer', TM); showFocus();
+}
+function showFocus() {
+  if (!TM || !TM.focus) return;
+  if (!fvEl) {
+    fvEl = mk('div', 'focusv', document.body);
+    fvEl.innerHTML = '<div class="fvinfo"></div><div class="ring"><div><b></b><small></small></div></div><h3></h3><div class="fvchips"></div><div class="fvbtns"><button class="go" type="button">اكتب في الدفتر ✍️</button><button class="stop" type="button"><i></i><span>وقّف (اضغط مطوّل)</span></button></div>';
+    fvEl.querySelector('.go').onclick = () => { fvEl.remove(); fvEl = null; };
+    const st = fvEl.querySelector('.stop'); let hold = 0;
+    const up = () => { clearTimeout(hold); st.classList.remove('hold'); };
+    st.addEventListener('pointerdown', () => { st.classList.add('hold'); hold = setTimeout(() => { up(); stopTimer(); say('وقف وضع التركيز'); }, 2000); });
+    st.addEventListener('pointerup', up); st.addEventListener('pointerleave', up); st.addEventListener('pointercancel', up);
+  }
+  paintFocus();
+}
+function paintFocus() {
+  if (!fvEl || !TM) return;
+  const left = Math.max(0, TM.end - Date.now()), tot = (TM.mode === 'study' ? TM.study : TM.rest) * 60000;
+  const m = Math.floor(left / 60000), s = Math.floor(left / 1000) % 60;
+  fvEl.classList.toggle('rest', TM.mode === 'rest');
+  fvEl.querySelector('.ring').style.background = 'conic-gradient(' + (TM.mode === 'rest' ? '#10b981' : '#7c3aed') + ' 0 ' + (100 - left / tot * 100).toFixed(1) + '%,#1e293b 0)';
+  fvEl.querySelector('.ring b').textContent = String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+  fvEl.querySelector('.ring small').textContent = TM.mode === 'study' ? 'باقي من ' + ar(TM.study) + ' دقيقة' : 'راحة ☕ قم تحرّك شوي';
+  fvEl.querySelector('h3').textContent = focusSubject();
+  fvEl.querySelector('.fvchips').innerHTML = '<span>جلسة ' + ar(TM.round) + ' من ' + ar(TM.focusN || 3) + '</span><span>' + (TM.mode === 'study' ? 'بعدها راحة ' + ar(TM.rest) + ' دقايق ☕' : 'بعدها نرجع نذاكر 💪') + '</span><span>اليوم: ' + ar(todayMins()) + ' د</span>';
+  const info = fvEl.querySelector('.fvinfo');
+  if (TM.dnd) info.innerHTML = '<b>🔕 الإشعارات ساكتة</b><br>قلمي مثبّت على الشاشة لين تخلص. المكالمات المهمة توصلك عادي.';
+  else if (!info.dataset.p) {
+    info.dataset.p = 1; info.innerHTML = '<b>📌 قلمي مثبّت على الشاشة</b><br>عشان أسكّت الإشعارات بعد، اسمح لي مرة وحدة:<br>';
+    const b = mk('button', '', info, 'اسمح بإسكات الإشعارات'); b.type = 'button';
+    b.onclick = () => { try { QalamiApp.focusPerm(); } catch (e) {} };
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  // back from the settings page: try silencing again
+  if (!document.hidden && TM && TM.focus && !TM.dnd) { let r = ''; try { r = QalamiApp.focusOn(); } catch (e) {} if (r === 'ok') { TM.dnd = true; LS.set('timer', TM); if (fvEl) { fvEl.remove(); fvEl = null; showFocus(); } } }
+});
+
+// ---------- long-press a word in the book: its meaning, how to say it, add it to your cards ----------
+let wpop = null, wmark = null, lp = null, lastLook = 0;
+function closeWord() { if (wpop) wpop.remove(); if (wmark) wmark.remove(); wpop = wmark = null; }
+async function wordAt(cx, cy) {
+  for (const p of pages) {
+    const r = p.el.getBoundingClientRect(); if (cx < r.left || cx > r.right || cy < r.top || cy > r.bottom) continue;
+    const pg = await pdf.getPage(p.i + 1), v = pg.getViewport({ scale: 1 }), tc = await pg.getTextContent();
+    const px = (cx - r.left) / r.width * v.width, py = (cy - r.top) / r.width * v.width;   // pdf points from the top-left
+    const box = it => { const h = Math.abs(it.height || it.transform[3] || 10), x0 = it.transform[4]; return { it, h, x0, x1: x0 + (it.width || 0), base: v.height - it.transform[5] }; };
+    const all = tc.items.filter(it => it.str && it.str.trim()).map(box);
+    const hit = all.find(b => px >= b.x0 - 2 && px <= b.x1 + 2 && py >= b.base - b.h * 1.05 && py <= b.base + b.h * 0.3);
+    if (!hit) return null;
+    // the whole line, letter by letter, left to right as it is drawn (some books keep every letter apart)
+    const line = all.filter(b => Math.abs(b.base - hit.base) < hit.h * 0.4).sort((a, b) => a.x0 - b.x0), ch = [];
+    line.forEach((b, j) => {
+      if (j && b.x0 - line[j - 1].x1 > hit.h * 0.2) ch.push({ c: ' ', x0: line[j - 1].x1, x1: b.x0 });
+      const n = [...b.it.str].length, w = (b.x1 - b.x0) / Math.max(1, n), rtl = /[֐-ࣿﭐ-﻿]/.test(b.it.str);
+      [...b.it.str].forEach((c, k) => { const kk = rtl && n > 1 ? n - 1 - k : k; ch.push({ c, x0: b.x0 + kk * w, x1: b.x0 + (kk + 1) * w }); });
+    });
+    ch.sort((a, b) => a.x0 - b.x0);
+    let at = ch.findIndex(c => px >= c.x0 - 1 && px <= c.x1 + 1); if (at < 0) return null;
+    const isW = c => /[\p{L}\p{N}\p{M}'’\-]/u.test(c);
+    if (!isW(ch[at].c)) { if (at > 0 && isW(ch[at - 1].c)) at--; else if (at < ch.length - 1 && isW(ch[at + 1].c)) at++; else return null; }
+    let a = at, b = at; while (a > 0 && isW(ch[a - 1].c)) a--; while (b < ch.length - 1 && isW(ch[b + 1].c)) b++;
+    const vis = ch.slice(a, b + 1).map(c => c.c).join(''), rtl = /[֐-ࣿﭐ-﻿]/.test(vis);
+    const logical = t => (rtl ? [...t].reverse().join('') : t).normalize('NFKC');
+    const word = logical(vis).replace(/^['’\-]+|['’\-]+$/g, ''); if (!word) return null;
+    const k = r.width / v.width;
+    return { word, sentence: logical(ch.map(c => c.c).join('')).replace(/\s+/g, ' ').trim(), rect: [r.left + ch[a].x0 * k, r.top + (hit.base - hit.h) * k, (ch[b].x1 - ch[a].x0) * k, hit.h * 1.25 * k] };
+  }
+  return null;
+}
+async function lookupAt(cx, cy) {
+  if (!pdf || Date.now() - lastLook < 900) return; lastLook = Date.now();
+  closeWord();
+  const hit = await wordAt(cx, cy).catch(() => null); if (!hit) return;
+  wmark = mk('div', 'wmark', document.body); Object.assign(wmark.style, { left: hit.rect[0] - 3 + 'px', top: hit.rect[1] - 2 + 'px', width: hit.rect[2] + 6 + 'px', height: hit.rect[3] + 4 + 'px' });
+  wpop = mk('div', 'wpop', document.body);
+  const place = () => { if (!wpop) return; const pw = wpop.offsetWidth, ph = wpop.offsetHeight; let top = hit.rect[1] + hit.rect[3] + 12; if (top + ph > innerHeight - 10) top = Math.max(10, hit.rect[1] - ph - 12);
+    wpop.style.left = Math.max(10, Math.min(innerWidth - pw - 10, hit.rect[0] + hit.rect[2] / 2 - pw / 2)) + 'px'; wpop.style.top = top + 'px'; };
+  const head = mk('div', 'ww', wpop); mk('b', '', head, hit.word); const sayEl = mk('span', '', head);
+  const spk = mk('button', 'wspk', head); spk.type = 'button'; spk.setAttribute('aria-label', 'انطقها'); spk.innerHTML = '<svg viewBox="0 0 24 24"><path d="' + ICON.speak + '"/></svg>';
+  spk.onclick = () => { const en = !/[؀-ۿ]/.test(hit.word); try { if (QalamiApp.speakLang) QalamiApp.speakLang(hit.word, en ? 'en' : 'ar'); else QalamiApp.speak(hit.word); } catch (e) { try { const u = new SpeechSynthesisUtterance(hit.word); u.lang = en ? 'en-US' : 'ar-SA'; speechSynthesis.speak(u); } catch (x) {} } };
+  const m = mk('div', 'wm', wpop, '…'), ex = mk('div', 'wex', wpop);
+  const row = mk('div', 'wrow', wpop);
+  const add = mk('button', '', row, '＋ أضفها لبطاقاتي'), more = mk('button', '', row, 'اشرح أكثر ✨'); add.type = more.type = 'button';
+  place();
+  let res = null;
+  more.onclick = () => { closeWord(); if (window.QAI) { QAI.toggle(true); QAI.ask('اشرح لي كلمة «' + hit.word + '» في هذي الجملة من الكتاب: «' + hit.sentence + '». وش معناها هنا، ونطقها، ومثالين قصيرين.', { show: 'اشرح كلمة «' + hit.word + '»', fresh: true, vision: false }); } };
+  add.onclick = () => {
+    if (!res) return;
+    const d = LS.get('ai:deck:words', null) || { title: 'كلماتي', cards: [] }, q = res.w + (res.say ? '  /' + res.say + '/' : '');
+    if (!d.cards.some(c => c.q.split('  /')[0].toLowerCase() === String(res.w).toLowerCase())) d.cards.push({ q, a: res.m + (res.ex ? '\n«' + res.ex + '»' : '') });
+    LS.set('ai:deck:words', d); add.textContent = '✓ صارت في بطاقاتك'; add.disabled = true;
+  };
+  try {
+    if (!window.QAI || !QAI.word) throw new Error('المساعد ما اشتغل');
+    res = await QAI.word(hit.word, hit.sentence); if (!wpop) return;
+    sayEl.textContent = res.say ? '/ ' + res.say + ' /' : ''; res.ex = String(res.ex || '').replace(/^[«"\s]+|[»"\s]+$/g, ''); m.textContent = res.m || ''; ex.textContent = res.ex ? '«' + res.ex + '»' : '';
+  } catch (e) { if (!wpop) return; m.textContent = ''; ex.textContent = '⚠️ ' + (e.message || 'ما قدرت أجيب المعنى'); add.disabled = true; }
+  place();
+}
+sc.addEventListener('touchstart', e => {
+  if (lp) { clearTimeout(lp.t); lp = null; }
+  if (!pdf || e.touches.length !== 1) return;
+  const t = e.touches[0]; if (t.touchType === 'stylus') return;
+  if (!S.penSeen && !S.eye) return;   // the finger is writing here, so a long press is part of a stroke
+  lp = { x: t.clientX, y: t.clientY, t: setTimeout(() => { const p = lp; lp = null; if (p) lookupAt(p.x, p.y); }, 600) };
+}, { passive: true });
+sc.addEventListener('touchmove', e => { if (lp && Math.hypot(e.touches[0].clientX - lp.x, e.touches[0].clientY - lp.y) > 10) { clearTimeout(lp.t); lp = null; } }, { passive: true });
+for (const ev of ['touchend', 'touchcancel']) sc.addEventListener(ev, () => { if (lp) { clearTimeout(lp.t); lp = null; } }, { passive: true });
+sc.addEventListener('contextmenu', e => { if (!pdf) return; e.preventDefault(); if (e.pointerType === 'touch' || (e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents)) return; lookupAt(e.clientX, e.clientY); });
+document.addEventListener('pointerdown', e => { if (wpop && !wpop.contains(e.target)) closeWord(); }, true);
+sc.addEventListener('scroll', () => { if (wpop) closeWord(); }, { passive: true });
+
 
 if (!meta) {
   $('loading').textContent = 'ما لقيت هذا الملف.';

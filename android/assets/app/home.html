@@ -102,6 +102,37 @@ h2 span{flex:1}
 .hw .hwt{flex:1;display:flex;flex-direction:column;gap:3px}.hw b{font-size:16px}.hw.done b{text-decoration:line-through;color:var(--soft)}
 .hw .due{font-size:13px;color:var(--soft)}.hw .due.late{color:#dc2626;font-weight:700}.hw .due.today{color:#ea580c;font-weight:700}.hw .due.soon{color:var(--accent);font-weight:700}
 .hw .del{all:unset;cursor:pointer;color:var(--soft);width:32px;height:32px;display:grid;place-items:center;border-radius:8px}
+.focusb{display:flex;align-items:center;gap:12px;background:#0f172a;color:#fff;border-radius:16px;padding:10px 16px;margin:0 0 14px;font-weight:700}
+.focusb button{all:unset;cursor:pointer;margin-inline-start:auto;background:#7c3aed;padding:7px 14px;border-radius:10px}
+.tcards{all:unset;box-sizing:border-box;width:100%;display:flex;gap:10px;align-items:center;padding:7px 4px;cursor:pointer;font-weight:600}.tcards span{flex:1}
+.gnum{flex:none!important;width:90px!important;min-width:0!important;text-align:center;direction:ltr}.gof{align-self:center;color:var(--soft)}
+.grs{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-top:16px}
+.grc{background:var(--surface);border:1px solid var(--line);border-top:5px solid var(--c);border-radius:18px;padding:14px 16px}
+.grc h4{margin:0 0 8px;font-size:18px;display:flex;justify-content:space-between}.grc h4 em{font-style:normal;color:var(--c)}
+.gr{all:unset;box-sizing:border-box;width:100%;display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px dashed var(--line);cursor:pointer;font-size:15px}
+.gr b{direction:ltr;white-space:nowrap}.up{color:#16a34a}.dn{color:#dc2626}
+.spark{height:56px;display:flex;gap:6px;align-items:flex-end;margin-top:12px}.spark i{flex:1;background:var(--c);opacity:.8;border-radius:5px 5px 2px 2px}
+.warn{margin:10px 0 0;font-size:13.5px;color:#b45309}
+.fc{display:flex;gap:22px;align-items:flex-start}.fmain{flex:1;min-width:0}
+.dside{width:260px;flex:none}.dside h4{margin:0 0 10px}
+.dk{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:11px 14px;margin-bottom:8px}
+.dk.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}.dk b{background:#fde68a;color:#111;border-radius:99px;padding:1px 10px;font-size:14px}
+.flash{min-height:280px;background:var(--surface);border:1px solid var(--line);border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:46px 24px 24px;box-shadow:0 12px 30px rgba(16,24,64,.08);position:relative;cursor:pointer;text-align:center;box-sizing:border-box}
+.flash .q{font-size:26px;font-weight:700;line-height:1.5}.flash .a{font-size:20px;color:var(--accent);border-top:1px dashed var(--line);padding-top:14px;line-height:1.7;white-space:pre-wrap}
+.flash .n{position:absolute;top:16px;right:20px;color:var(--soft);font-size:14px}.flash .tap,.flash .n2{color:var(--soft)}.flash.end{cursor:default}
+.btns{display:flex;gap:10px;margin-top:16px}
+.btns button{all:unset;flex:1;text-align:center;padding:13px 0;border-radius:16px;font-weight:700;font-size:17px;color:#fff;cursor:pointer}
+.btns small{display:block;font-weight:500;opacity:.9;font-size:13px}
+@media(max-width:700px){.fc{flex-direction:column-reverse}.dside{width:100%}}
+.rp{display:grid;grid-template-columns:1.3fr 1fr;gap:16px}
+.rc{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px 18px}.rc h4{margin:0 0 10px;font-size:18px}
+.li{display:flex;gap:10px;padding:6px 0;font-size:15.5px;align-items:center}.li em{font-style:normal;flex:none;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-size:14px;color:#fff}
+.rc.big{text-align:center}.rc.big b{display:block;font-size:36px;color:var(--accent);margin-top:8px}.rc.big small{display:block;color:var(--soft);margin-bottom:6px}
+.ai{background:linear-gradient(135deg,#ede9fe,#e0e7ff);color:#1e1b4b;border-radius:18px;padding:14px 18px;font-size:16px;line-height:1.8;margin-top:16px}
+@media(max-width:700px){.rp{grid-template-columns:1fr}}
+.shq{display:flex;gap:18px;align-items:center;flex-wrap:wrap}#shQr{width:220px;height:220px;flex:none;background:#fff;border-radius:16px}#shQr svg{width:100%;height:100%}
+.shq>div:last-child{flex:1;min-width:200px}.shc{display:block;font-size:38px;letter-spacing:4px;direction:ltr;text-align:center;color:var(--accent);margin:8px 0}
+.sy small{display:block;color:var(--soft);font-size:12.5px;font-weight:500}
 .exform{display:flex;flex-direction:column;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:10px}
 .exform label{color:var(--soft);font-size:13px;font-weight:700}
 .exrow{display:flex;gap:8px;flex-wrap:wrap}
@@ -196,6 +227,9 @@ h2 span{flex:1}
  <button class="nav" data-f="hw"><svg class="i" viewBox="0 0 24 24"><path d="M9 5h10M9 12h10M9 19h10M4 5l1 1 2-2M4 12l1 1 2-2M4 19l1 1 2-2"/></svg>واجباتي<em id="nHw"></em></button>
  <button class="nav" data-f="plan"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v15H4zM4 10h16M8 3v4M16 3v4M8 14l2 2 4-4"/></svg>خطة الاختبارات</button>
  <button class="nav" data-f="stats"><svg class="i" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M21 20H3"/></svg>إحصائياتي</button>
+ <button class="nav" data-f="grades"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg>درجاتي</button>
+ <button class="nav" data-f="cards"><svg class="i" viewBox="0 0 24 24"><path d="M7 4h12v14H7zM4 7v13h12"/></svg>مراجعة البطاقات<em id="nCards"></em></button>
+ <button class="nav" data-f="report"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/></svg>تقريري الأسبوعي</button>
  <button class="nav" data-f="tt"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v15H4zM4 10h16M9 10v10M14 10v10M8 3v4M16 3v4"/></svg>جدول الحصص</button>
  <button class="nav" data-f="mac"><svg class="i" viewBox="0 0 24 24"><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></svg>شاشة الماك</button>
  <button class="nav" data-f="bk"><svg class="i" viewBox="0 0 24 24"><path d="M7 18a5 5 0 0 1-.6-10A6.5 6.5 0 0 1 19 9.5a4.3 4.3 0 0 1-1 8.5zM12 11v6M9.5 13.5L12 11l2.5 2.5"/></svg>نسخة احتياطية</button>
@@ -216,6 +250,7 @@ h2 span{flex:1}
   <h1 class="hello" id="hello"></h1>
   <p class="sub" id="subt"></p>
   <div class="bknag hide" id="bkNag"></div>
+  <div class="focusb hide" id="focusb"><span>🔕 وضع التركيز شغّال</span><button id="focusOff">وقّفه</button></div>
   <div class="todayc hide" id="todayc"></div>
   <div class="nowc hide" id="nowc"></div>
   <div class="cont hide" id="cont"></div>
@@ -264,10 +299,27 @@ h2 span{flex:1}
   <p class="sub">انقل ملاحظاتك بين التابلت والجوال. لازم الجهازين على نفس الواي فاي وفيهم قلمي. اللي أحدث في كل دفتر هو اللي يبقى، وما ينحذف شي.</p>
   <div class="bkrow">
    <button class="bkb" id="syHost"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01M2 9a14 14 0 0 1 20 0"/></svg><div><b>١. في الجهاز الأول: استقبل</b><small>يطلع لك رمز</small></div></button>
-   <div class="bkb s sy"><div><b>٢. في الجهاز الثاني: اكتب الرمز</b><div class="syrow"><input id="syIn" inputmode="numeric" placeholder="23-4821" autocomplete="off"><button id="syGo">زامن</button></div></div></div>
+   <div class="bkb s sy"><div><b>٢. في الجهاز الثاني: اكتب الرمز</b><small>وإذا صاحبك أرسل لك دفتر، اكتب رمزه هنا</small><div class="syrow"><input id="syIn" inputmode="numeric" placeholder="23-4821" autocomplete="off"><button id="syGo">زامن</button></div></div></div>
   </div>
   <div class="sycode hide"><small>اكتب هذا الرمز في الجهاز الثاني</small><b id="syCode"></b></div>
   <p class="bkst" id="sySt"></p>
+ </div>
+ <div id="viewGrades" class="hide sec">
+  <h2><span>درجاتي</span></h2>
+  <form class="exform" id="grForm">
+   <label>المادة</label><div class="fchips" id="grF"></div>
+   <div class="exrow"><input id="grN" placeholder="وش هو؟ مثل: اختبار الفترة الأولى" autocomplete="off"><input id="grG" class="gnum" inputmode="decimal" placeholder="درجتك" autocomplete="off"><span class="gof">من</span><input id="grM" class="gnum" inputmode="decimal" value="20" autocomplete="off"></div>
+   <button class="add" type="submit">أضف الدرجة</button>
+  </form>
+  <div id="grK"></div><div id="grList"></div>
+ </div>
+ <div id="viewCards" class="hide sec">
+  <h2><span>مراجعة البطاقات</span></h2>
+  <div id="cv"></div>
+ </div>
+ <div id="viewReport" class="hide sec">
+  <h2><span>تقريري الأسبوعي</span></h2>
+  <div id="rep"></div>
  </div>
  <div id="viewBk" class="hide sec">
   <h2><span>النسخة الاحتياطية</span></h2>
@@ -330,16 +382,23 @@ h2 span{flex:1}
  <div class="row"><button class="btn" id="floatGo">شغّله</button><button class="btn s" id="floatNo">بعدين</button></div>
 </div></div>
 
+<div class="sheet" id="shSheet"><div class="box">
+ <h3 id="shT"></h3>
+ <div class="shq"><div id="shQr"></div><div><p class="sub">صاحبك يفتح قلمي ← «مزامنة الأجهزة» ← يكتب الرمز ويضغط «زامن». أو يصوّر الرمز بالكاميرا ويفتحه بقلمي. لازم تكونون على نفس الواي فاي.</p><b class="shc" id="shCode"></b><p class="bkst" id="shSt"></p></div></div>
+ <div class="row"><button class="btn s" id="shClose">إغلاق</button></div>
+</div></div>
 <div class="sheet" id="itemSheet"><div class="box">
  <h3 id="itTitle"></h3>
  <input id="itName" maxlength="80" aria-label="الاسم">
  <div id="itColorsW"><label>لون الغلاف</label><div class="colors" id="itColors"></div></div>
  <label>المادة</label><div class="fchips" id="itFolder"></div>
  <button class="lockt" id="itLock" type="button"></button>
+ <button class="lockt" id="itShare" type="button">📤 شارك مع صاحبك</button>
  <div class="row"><button class="btn" id="itSave">احفظ</button><button class="btn s" id="itDel">حذف</button><button class="btn s" id="itClose">إغلاق</button></div>
 </div></div>
 
 <script src="pdfjs/pdf.min.js"></script>
+<script src="qrcode.js"></script>
 <script>
 {
 const Q=window.QalamiApp,$=id=>document.getElementById(id);
@@ -376,7 +435,7 @@ function render(){
  html+=list.map(it=>'<div class="card" data-o="'+esc(it.id)+'">'+cvHtml(it)+'<div class="t">'+esc(it.title)+'</div>'+((f=>f?'<span class="ftag" style="--c:'+esc(f.c)+'"><i class="dot" style="background:'+esc(f.c)+'"></i>'+esc(f.n)+'</span>':'')(fById(it.folder)))+'<div class="m"><span>'+(it.type==='notebook'?ar(it.pages||1)+' صفحة':'كتاب')+(it.opened?' · '+ago(it.opened):'')+'</span><button class="more" data-m="'+esc(it.id)+'" aria-label="خيارات"><svg class="i" viewBox="0 0 24 24"><path d="M6 12h.01M12 12h.01M18 12h.01"/></svg></button></div></div>').join('');
  if(!list.length&&(q||filter==='pdf'))html+='<p class="empty">'+(q?'ما فيه ملف بهالاسم.':'ما فيه كتب. نزّل كتابك من مدرستي أو استورد PDF.')+'</p>';
  $('lib').innerHTML=html;
- thumbs();renderFolders();nowCard();bkUi();todayCard();
+ thumbs();renderFolders();nowCard();bkUi();todayCard();focusBar();
 }
 let thBusy=false;
 async function thumbs(){
@@ -441,7 +500,7 @@ function renderPlan(){
   const days=[...new Set(ex.lessons.map(x=>x.day))].sort();
   for(const d of days){const g=document.createElement('div');g.className='exday'+(d===ymd(new Date())?' today':'');g.innerHTML='<h4>'+dayLabel(d)+'</h4>';
    ex.lessons.forEach((x,i)=>{if(x.day!==d)return;const r=document.createElement('label');r.className='task'+(x.done?' done':'');r.innerHTML='<input type="checkbox"'+(x.done?' checked':'')+'><span></span>';r.querySelector('span').textContent=x.t;
-    r.querySelector('input').onchange=e=>{const L=eLoad(),E=L.find(y=>y.id===ex.id);E.lessons[i].done=e.target.checked;eSave(L);planRemind(E,true);renderPlan()};g.appendChild(r)});
+    r.querySelector('input').onchange=e=>{const L=eLoad(),E=L.find(y=>y.id===ex.id);E.lessons[i].done=e.target.checked;E.lessons[i].at=e.target.checked?ymd(new Date()):'';eSave(L);planRemind(E,true);renderPlan()};g.appendChild(r)});
    c.appendChild(g)}
   c.querySelector('.del').onclick=()=>{if(!confirm('أحذف خطة «'+ex.n+'»؟'))return;planRemind(ex,false);eSave(eLoad().filter(y=>y.id!==ex.id));renderPlan()};
   box.appendChild(c);
@@ -461,10 +520,12 @@ $('exForm').onsubmit=e=>{e.preventDefault();
 function todayCard(){
  const c=$('todayc'),t=ymd(new Date()),tasks=[];
  for(const ex of eLoad())ex.lessons.forEach((x,i)=>{if(!x.done&&x.day<=t&&ex.date>=t)tasks.push({ex,x,i})});
- if(!tasks.length||filter!=='all'||$('q').value){c.classList.add('hide');return}
+ const due=dueCount();cardsBadge();widgetPush();
+ if((!tasks.length&&!due)||filter!=='all'||$('q').value){c.classList.add('hide');return}
  c.classList.remove('hide');c.innerHTML='<h3>📅 مذاكرة اليوم</h3>';
+ if(due){const b=document.createElement('button');b.className='task tcards';b.innerHTML='🗂️ <span>راجع بطاقاتك</span><small>'+ar(due)+' بطاقة</small>';b.onclick=()=>document.querySelector('.nav[data-f="cards"]').click();c.appendChild(b)}
  for(const{ex,x,i}of tasks.slice(0,6)){const r=document.createElement('label');r.className='task';r.innerHTML='<input type="checkbox"><span></span><small></small>';r.querySelector('span').textContent=x.t;r.querySelector('small').textContent=ex.n+(x.day<t?' · متأخر':'');
-  r.querySelector('input').onchange=()=>{const L=eLoad(),E=L.find(y=>y.id===ex.id);E.lessons[i].done=true;eSave(L);planRemind(E,true)};c.appendChild(r)}
+  r.querySelector('input').onchange=()=>{const L=eLoad(),E=L.find(y=>y.id===ex.id);E.lessons[i].done=true;E.lessons[i].at=ymd(new Date());eSave(L);planRemind(E,true)};c.appendChild(r)}
 }
 
 // ---------- study stats ----------
@@ -500,11 +561,181 @@ $('syHost').onclick=()=>{let r=null;try{r=JSON.parse(Q.syncHost(localDump())||'n
  $('syCode').textContent=r.code;$('syCode').parentElement.classList.remove('hide');$('sySt').textContent='⏳ أنتظر الجهاز الثاني… (٥ دقايق)'};
 $('syGo').onclick=()=>{const c=$('syIn').value.trim();if(!c){$('syIn').focus();return}$('sySt').textContent='⏳ أتصل…';try{Q.syncJoin(c,localDump())}catch(e){}};
 window.qSync=(st,a)=>{
+ if($('shSheet').classList.contains('on')){const S=$('shSt');if(st==='busy')S.textContent='⏳ أرسل الدفتر…';else if(st==='shared'){S.textContent='✓ وصل الدفتر لصاحبك';$('shQr').innerHTML=''}else if(st==='error')S.textContent='⚠️ '+a;return}
  if(st==='busy'){$('sySt').textContent='⏳ أزامن… لا تقفل التطبيق';return}
+ if(st==='got'){$('syCode').parentElement.classList.add('hide');mergeLocal(a);$('sySt').textContent='✓ وصلك الدفتر! تلقاه في مكتبتك';render();return}
  $('syCode').parentElement.classList.add('hide');
  if(st==='done'){mergeLocal(a);$('sySt').textContent='✓ تمت المزامنة! الجهازين صار فيهم نفس الملاحظات';render();renderSites();hwCount();return}
  $('sySt').textContent='⚠️ '+a;
 };
+// ---------- my grades: the average, per subject, and where you went up or down ----------
+const GKEY='qalami:grades';
+const gLoad=()=>{try{return JSON.parse(localStorage.getItem(GKEY))||[]}catch(e){return[]}};
+const gSave=l=>localStorage.setItem(GKEY,JSON.stringify(l));
+const pct=g=>g.m>0?g.g/g.m*100:0;
+const dec=n=>ar(String(Math.round(n*10)/10)).replace('.','٫');
+const fmtP=p=>dec(p)+'٪';
+const num=s=>parseFloat(String(s).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace('٫','.').replace(',','.'));
+let grF='';
+function renderGrades(){
+ folderChips($('grF'),grF,f=>{grF=f});
+ const l=gLoad(),K=$('grK'),L=$('grList');
+ if(!l.length){K.innerHTML='';L.innerHTML='<p class="empty">سجّل درجتك بعد كل اختبار أو واجب، وأنا أحسب لك المعدل وأقول لك وين تحسّنت ووين نزلت 📈</p>';return}
+ const avg=a=>a.reduce((s,g)=>s+pct(g),0)/a.length,cut=ymd(addDays(new Date(),-30));
+ const rec=l.filter(g=>g.d>=cut),old=l.filter(g=>g.d<cut),by={};
+ for(const g of l)(by[g.f||'']=by[g.f||'']||[]).push(g);
+ const subs=Object.entries(by).map(([f,a])=>({f,a:a.sort((x,y)=>x.d.localeCompare(y.d)||String(x.id).localeCompare(String(y.id))),v:avg(a)})).sort((x,y)=>y.v-x.v);
+ let diff='—',dc='';if(rec.length&&old.length){const d=avg(rec)-avg(old);diff=(d>=0?'▲ ':'▼ ')+dec(Math.abs(d));dc=d>=0?'up':'dn'}
+ const bf=fById(subs[0].f);
+ K.innerHTML='<div class="kpis"><div><b>'+fmtP(avg(l))+'</b><small>معدلك</small></div><div><b class="'+dc+'">'+diff+'</b><small>'+(dc?'عن الشهر الماضي':'التغيّر (يبان بعد شهر)')+'</small></div><div><b>'+esc(bf?bf.n:'—')+'</b><small>أقوى مادة</small></div></div>';
+ L.innerHTML='<div class="grs"></div>';const box=L.firstChild;
+ for(const s of subs){
+  const fo=fById(s.f),c=document.createElement('div');c.className='grc';c.style.setProperty('--c',fo?fo.c:'#64748b');
+  let h='<h4><span></span><em>'+fmtP(s.v)+'</em></h4>';
+  s.a.slice(-5).reverse().forEach(g=>{const i=s.a.indexOf(g),pv=s.a[i-1],p=pct(g),cl=pv?(p<pct(pv)-8?'dn':p>pct(pv)+4?'up':''):'';
+   h+='<button class="gr" data-id="'+esc(g.id)+'"><span>'+esc(g.t)+'</span><b class="'+cl+'">'+g.g+' / '+g.m+'</b></button>'});
+  if(s.a.length>1)h+='<div class="spark">'+s.a.slice(-8).map(g=>'<i style="height:'+Math.max(6,Math.round(pct(g)))+'%"></i>').join('')+'</div>';
+  const last=s.a[s.a.length-1];
+  if(s.a.length>1&&pct(last)<s.v-8)h+='<p class="warn">⚠️ آخر درجة أقل من معدلك فيها. راجعها قبل الاختبار الجاي</p>';
+  c.innerHTML=h;c.querySelector('h4 span').textContent=fo?fo.n:'بدون مادة';box.appendChild(c);
+ }
+ box.onclick=e=>{const b=e.target.closest('.gr');if(!b)return;const g=gLoad().find(x=>x.id===b.dataset.id);
+  if(g&&confirm('أحذف «'+g.t+'» ('+g.g+' من '+g.m+')؟')){gSave(gLoad().filter(x=>x.id!==g.id));renderGrades()}};
+}
+$('grForm').onsubmit=e=>{e.preventDefault();
+ const g=num($('grG').value),m=num($('grM').value);
+ if(!(g>=0)){$('grG').focus();return}if(!(m>0)||g>m*2){$('grM').focus();return}
+ const L=gLoad();L.push({id:Date.now().toString(36),f:grF,t:$('grN').value.trim()||'اختبار',g,m,d:ymd(new Date())});gSave(L);
+ $('grN').value='';$('grG').value='';renderGrades();
+};
+
+// ---------- flashcards come back just before you forget them ----------
+const DD=[1,3,7,14,30,60];
+function decks(){const out=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k.startsWith('qalami:ai:deck:'))continue;
+ try{const d=JSON.parse(localStorage.getItem(k));if(d&&Array.isArray(d.cards)&&d.cards.length)out.push({k,d,id:k.slice(15)})}catch(e){}}return out}
+const isDue=c=>!c.due||c.due<=ymd(new Date());
+const dueCount=()=>decks().reduce((n,x)=>n+x.d.cards.filter(isDue).length,0);
+function srs(c,how){ // 0 forgot, 1 hard, 2 knew it
+ let box=c.box==null?0:c.box,days;
+ if(how===0){box=0;days=1}else if(how===1){box=Math.max(1,box);days=DD[box]}else{box=Math.min(5,c.box==null?2:box+1);days=DD[box]}
+ return{box,days};
+}
+const inDays=d=>d===1?'ترجع بكرة':d===7?'بعد أسبوع':d===14?'بعد أسبوعين':d===30?'بعد شهر':d===60?'بعد شهرين':'بعد '+ar(d)+' أيام';
+function cardLog(known){let l={};try{l=JSON.parse(localStorage.getItem('qalami:cardlog'))||{}}catch(e){}const t=ymd(new Date());l[t]=l[t]||{n:0,k:0};l[t].n++;if(known)l[t].k++;localStorage.setItem('qalami:cardlog',JSON.stringify(l))}
+function deckName(x){if(x.id==='words')return'🔤 كلماتي';const it=items.find(y=>y.id===x.id),fo=it&&fById(it.folder);return(fo?fo.n+': ':'')+(x.d.title||(it?it.title:'بطاقات'))}
+let cvSel='';
+function renderCards(){
+ const v=$('cv'),ds=decks();cardsBadge();
+ if(!ds.length){v.innerHTML='<p class="empty">ما عندك بطاقات لسا. افتح أي كتاب ← المساعد ✨ ← «بطاقات حفظ»، أو أضف كلمات من «معنى الكلمة». وهنا أرجّعها لك قبل ما تنساها 🗂️</p>';return}
+ const q=[];for(const x of ds)if(!cvSel||cvSel===x.k)x.d.cards.forEach((c,i)=>{if(isDue(c))q.push({k:x.k,i})});
+ let side='<div class="dside"><h4>بطاقات اليوم</h4>'+ds.map(x=>{const n=x.d.cards.filter(isDue).length;return '<button class="dk'+(cvSel===x.k?' on':'')+'" data-k="'+esc(x.k)+'"><span>'+esc(deckName(x))+'</span><b>'+ar(n)+'</b></button>'}).join('')+(cvSel?'<button class="link" data-k="">كل البطاقات</button>':'')+'<p class="sub">اللي تعرفه يتباعد، واللي تغلط فيه يرجع لك بكرة.</p></div>';
+ v.innerHTML='<div class="fc">'+side+'<div class="fmain"></div></div>';
+ v.querySelector('.dside').onclick=e=>{const b=e.target.closest('[data-k]');if(b){cvSel=b.dataset.k;renderCards()}};
+ const M=v.querySelector('.fmain');let left=q.length,shown=0;
+ const next=()=>{
+  if(!q.length){let soon=null;for(const x of ds)for(const c of x.d.cards)if(c.due&&(!soon||c.due<soon))soon=c.due;
+   M.innerHTML='<div class="flash end"><div class="q">خلّصت مراجعة اليوم 🎉</div><div class="n2">'+(shown?'راجعت '+ar(shown)+' بطاقة. ':'')+(soon?'أقرب بطاقة ترجع '+dayLabel(soon):'')+'</div></div>';cardsBadge();todayCard();return}
+  const it=q[0],x=decks().find(y=>y.k===it.k),c=x.d.cards[it.i];
+  M.innerHTML='<div class="flash"><span class="n"></span><div class="q"></div><div class="a hide"></div><small class="tap">اضغط على البطاقة عشان تشوف الجواب</small></div><div class="btns hide"></div>';
+  M.querySelector('.n').textContent=deckName(x)+' · باقي '+ar(left);M.querySelector('.q').textContent=c.q;M.querySelector('.a').textContent=c.a;
+  const F=M.querySelector('.flash'),B=M.querySelector('.btns');
+  F.onclick=()=>{F.querySelector('.a').classList.remove('hide');F.querySelector('.tap').classList.add('hide');B.classList.remove('hide')};
+  [['نسيتها','#dc2626',0],['صعبة','#f59e0b',1],['عرفتها','#16a34a',2]].forEach(([t,col,how])=>{const r=srs(c,how),b=document.createElement('button');b.style.background=col;b.innerHTML=t+'<small>'+inDays(r.days)+'</small>';
+   b.onclick=e=>{e.stopPropagation();const X=decks().find(y=>y.k===it.k),C=X.d.cards[it.i];C.box=r.box;C.due=ymd(addDays(new Date(),r.days));localStorage.setItem(X.k,JSON.stringify(X.d));cardLog(how>0);shown++;
+    q.shift();if(how===0)q.push(it);else left--;next()};B.appendChild(b)});
+ };
+ next();
+}
+function cardsBadge(){const n=dueCount();$('nCards').textContent=n?ar(n):''}
+
+// ---------- the weekly report ----------
+const stLoad=()=>{try{return JSON.parse(localStorage.getItem('qalami:stats'))||{}}catch(e){return{}}};
+const dTot=(st,d)=>Object.values(st[d]||{}).reduce((a,b)=>a+b,0);
+function streakOf(st){let n=0;for(let i=0;i<400;i++){const m=dTot(st,ymd(addDays(new Date(),-i)));if(m>=5)n++;else if(i>0)break}return n}
+const hm=m=>m>=60?ar(Math.floor(m/60))+' س'+(m%60?' '+ar(m%60)+' د':''):ar(m)+' د';
+function weekData(){
+ const st=stLoad(),today=ymd(new Date()),from=ymd(addDays(new Date(),-6)),pFrom=ymd(addDays(new Date(),-13));
+ let mins=0,prev=0;for(let i=0;i<7;i++){mins+=dTot(st,ymd(addDays(new Date(),-i)));prev+=dTot(st,ymd(addDays(new Date(),-7-i)))}
+ const done=[],warn=[];
+ for(const ex of eLoad()){const n=ex.lessons.filter(l=>l.done&&(l.at?l.at>=from:l.day>=from&&l.day<=today)).length;if(n)done.push('خلّصت '+ar(n)+' '+(n>2&&n<11?'دروس':'درس')+' من خطة «'+ex.n+'»');
+  const late=ex.lessons.filter(l=>!l.done&&l.day<today).length;if(late&&ex.date>=today)warn.push(['!','#f59e0b','عليك '+ar(late)+' من خطة «'+ex.n+'» متأخرة'])}
+ const hw=hwLoad(),hwW=hw.filter(h=>h.due&&h.due>=from&&h.due<=today);if(hwW.length)done.push('سلّمت '+ar(hwW.filter(h=>h.done).length)+' من '+ar(hwW.length)+' واجبات');
+ for(const h of hw)if(!h.done&&h.due&&h.due<today)warn.push(['!','#f59e0b','واجب «'+h.t+'» متأخر '+ar(Math.round((dayStart(today+'T00:00')-dayStart(h.due+'T00:00'))/864e5))+' يوم']);
+ let cl={};try{cl=JSON.parse(localStorage.getItem('qalami:cardlog'))||{}}catch(e){}
+ let cn=0,ck=0;for(const d in cl)if(d>=from){cn+=cl[d].n;ck+=cl[d].k}if(cn)done.push('راجعت '+ar(cn)+' بطاقة، عرفت '+ar(ck));
+ const gw=gLoad().filter(g=>g.d>=from);if(gw.length)done.push('سجّلت '+ar(gw.length)+' درجات، معدلها '+fmtP(gw.reduce((s,g)=>s+pct(g),0)/gw.length));
+ // subjects you studied this month but not lately
+ const last={};for(const d in st)for(const f in st[d])if(f!=='_'&&st[d][f]>0&&(!last[f]||d>last[f]))last[f]=d;
+ const gap=[];for(const f in last){const fo=fById(f);if(!fo)continue;const n=Math.round((dayStart(today+'T00:00')-dayStart(last[f]+'T00:00'))/864e5);if(n>=4&&n<=30)gap.push([fo.n,n])}
+ gap.sort((a,b)=>b[1]-a[1]);for(const[n,d]of gap.slice(0,2))warn.push(['↓','#dc2626',n+': ما ذاكرته من '+ar(d)+' أيام']);
+ const per={};for(let i=0;i<7;i++){const d=ymd(addDays(new Date(),-i));for(const f in st[d]||{})if(f!=='_')per[f]=(per[f]||0)+st[d][f]}
+ const top=Object.entries(per).sort((a,b)=>b[1]-a[1])[0],topN=top&&fById(top[0]);
+ const next=eLoad().filter(e=>e.date>=today).sort((a,b)=>a.date.localeCompare(b.date))[0];
+ return{mins,prev,streak:streakOf(st),done,warn,gap,topN,next,today,from};
+}
+function tipOf(w){
+ const t=[];
+ if(w.topN)t.push('أكثر مادة ذاكرتها هالأسبوع: '+w.topN.n+' 👏');
+ if(w.gap.length)t.push('خصّص ٢٠ دقيقة لـ'+w.gap[0][0]+' بكرة.');
+ const late=hwLoad().filter(h=>!h.done&&h.due&&h.due<w.today);if(late.length)t.push('خلّص «'+late[0].t+'» قبل لا يتأخر أكثر.');
+ if(w.next){const n=Math.round((dayStart(w.next.date+'T00:00')-dayStart(w.today+'T00:00'))/864e5),behind=w.next.lessons.filter(l=>!l.done&&l.day<w.today).length;
+  t.push((n===0?'اختبار «'+w.next.n+'» اليوم، بالتوفيق 🤲':'«'+w.next.n+'» بعد '+ar(n)+' '+(n===1?'يوم':'أيام'))+(n>0?(behind?' وعليك '+ar(behind)+' دروس متأخرة من الخطة.':' وأنت ماشي على الخطة 👍'):''))}
+ if(!t.length)t.push(w.mins?'كمّل على كذا 💪 حاول تذاكر شي ولو بسيط كل يوم.':'ابدأ بـ١٥ دقيقة بكرة بس، والباقي يجي 💪');
+ return t.join(' ');
+}
+async function aiTip(w){
+ let k='';try{k=Q.aiKey()}catch(e){}if(!k||!navigator.onLine)return null;
+ const sum='وقت المذاكرة هالأسبوع: '+w.mins+' دقيقة (الأسبوع اللي قبله '+w.prev+'). أيام ورا بعض: '+w.streak+'. '+w.done.join('. ')+'. '+w.warn.map(x=>x[2]).join('. ')+(w.next?'. الاختبار الجاي: '+w.next.n+' بتاريخ '+w.next.date+' (اليوم '+w.today+')':'');
+ for(const m of['gemini-flash-latest','gemini-2.5-flash','gemini-flash-lite-latest']){
+  try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},
+   body:JSON.stringify({systemInstruction:{parts:[{text:'You are a kind study coach for a Saudi school student. Write 2-3 short sentences in friendly Saudi Arabic: praise one real thing, then give concrete advice for next week based only on the data. No markdown, no lists.'}]},contents:[{role:'user',parts:[{text:sum}]}],generationConfig:{temperature:0.4}})});
+   if(r.status===404)continue;if(!r.ok)return null;const j=await r.json();return(j.candidates[0].content.parts.map(p=>p.text).join('')||'').trim()||null}catch(e){return null}}
+ return null;
+}
+function renderReport(){
+ const w=weekData(),R=$('rep'),f=new Date(w.from+'T00:00'),t=new Date();
+ const rng=ar(f.getDate())+'/'+ar(f.getMonth()+1)+' – '+ar(t.getDate())+'/'+ar(t.getMonth()+1);
+ const d=w.mins-w.prev;
+ let h='<p class="sub">'+rng+'</p><div class="rp"><div class="rc"><h4>إيش سويت</h4>';
+ h+=(w.done.length?w.done.map(x=>'<div class="li"><em style="background:#16a34a">✓</em><span>'+esc(x)+'</span></div>').join(''):'<p class="sub">لسا ما سجّلت شي هالأسبوع.</p>');
+ h+=w.warn.map(x=>'<div class="li"><em style="background:'+x[1]+'">'+x[0]+'</em><span>'+esc(x[2])+'</span></div>').join('');
+ h+='</div><div class="rc big"><h4>وقت المذاكرة</h4><b>'+hm(w.mins)+'</b><small>'+(w.prev||w.mins?(d>=0?'▲ ':'▼ ')+hm(Math.abs(d))+' عن الأسبوع اللي قبله':'')+'</small><b>'+ar(w.streak)+' 🔥</b><small>أيام ورا بعض</small></div></div>';
+ const wk='qalami:tip:'+w.from;let tip=localStorage.getItem(wk);
+ h+='<div class="ai">✨ <b>نصيحة الأسبوع:</b> <span id="tipT"></span></div>';
+ R.innerHTML=h;$('tipT').textContent=tip||tipOf(w);
+ if(!tip)aiTip(w).then(x=>{if(x){localStorage.setItem(wk,x);if($('tipT'))$('tipT').textContent=x}});
+}
+// a reminder every Thursday afternoon
+(()=>{const d=new Date(),t=new Date(d);t.setHours(16,0,0,0);t.setDate(d.getDate()+(4-d.getDay()+7)%7);if(t<=d)t.setDate(t.getDate()+7);
+ try{Q.remind('weekly',t.getTime(),'📊 تقريرك الأسبوعي جاهز','شوف كم ذاكرت هالأسبوع، وإيش خلّصت وإيش باقي عليك')}catch(e){}})();
+
+// ---------- the home-screen widget: today's tasks, the next class, minutes studied ----------
+function widgetPush(){
+ if(!Q.widget)return;
+ const t=ymd(new Date()),tasks=[];
+ for(const ex of eLoad())for(const x of ex.lessons)if(x.day===t||(!x.done&&x.day<t&&ex.date>=t))tasks.push({t:x.t,d:!!x.done});
+ for(const h of hwLoad())if(h.due&&h.due<=ymd(addDays(new Date(),1))&&(!h.done||h.due===t))tasks.push({t:'واجب: '+h.t,d:!!h.done});
+ const n=dueCount();if(n)tasks.push({t:'🗂️ بطاقات للمراجعة ('+ar(n)+')',d:false});
+ const tt=ttLoad(),days={};for(let di=0;di<5;di++){days[di]=[];(tt.days[di]||[]).forEach((fid,p)=>{const f=fById(fid);if(f&&tt.times[p])days[di].push({s:mins(tt.times[p]),n:f.n,e:mins(tt.times[p])+tt.len})})}
+ const st=stLoad();
+ try{Q.widget(JSON.stringify({day:t,tasks:tasks.slice(0,4),more:Math.max(0,tasks.length-4),days,mins:hm(dTot(st,t)),streak:ar(streakOf(st))}))}catch(e){}
+}
+
+// ---------- focus mode left on: turn it off from here too ----------
+function focusBar(){let tm=null;try{tm=JSON.parse(localStorage.getItem('qalami:timer'))}catch(e){}
+ $('focusb').classList.toggle('hide',!(tm&&tm.focus))}
+$('focusOff').onclick=()=>{if(!confirm('توقف وضع التركيز؟'))return;localStorage.setItem('qalami:timer','null');try{Q.focusOff()}catch(e){}focusBar()};
+
+// ---------- give one notebook to a friend ----------
+$('itShare').onclick=()=>{const it=cur;$('itemSheet').classList.remove('on');
+ const k='qalami:ai:deck:'+it.id,o={};if(localStorage.getItem(k))o[k]=localStorage.getItem(k);
+ let r=null;try{r=JSON.parse(Q.shareHost(it.id,JSON.stringify(o))||'null')}catch(e){}
+ $('shT').textContent='شارك «'+it.title+'»';$('shSheet').classList.add('on');
+ if(!r){$('shQr').innerHTML='';$('shCode').textContent='';$('shSt').textContent='⚠️ لازم تكون على واي فاي، وصاحبك على نفس الشبكة';return}
+ const q=qrcode(0,'M');q.addData('https://qalami.app/app/home.html?get='+r.code);q.make();$('shQr').innerHTML=q.createSvgTag({cellSize:6,margin:2,scalable:true});
+ $('shCode').textContent=r.code;$('shSt').textContent='⏳ أنتظر صاحبك… (٥ دقايق)';
+};
+$('shClose').onclick=()=>{$('shSheet').classList.remove('on');try{Q.syncStop()}catch(e){}};
 // ---------- backup ----------
 function localDump(){const o={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('qalami:')&&!k.startsWith('qalami:thumb:'))o[k]=localStorage.getItem(k)}return JSON.stringify(o)}
 function lastBk(){let t=0;try{t=Q.lastBackup()}catch(e){}return t}
@@ -524,10 +755,10 @@ window.qBackup=(st,a,b)=>{
   $('bkSt').textContent='✓ رجعت ملاحظاتك ('+ar(b)+' ملف)';render();renderSites();hwCount();return}
  $('bkSt').textContent='⚠️ '+a;
 };
-function showView(v){$('viewBk').classList.toggle('hide',v!=='bk');$('viewPlan').classList.toggle('hide',v!=='plan');$('viewStats').classList.toggle('hide',v!=='stats');$('viewSync').classList.toggle('hide',v!=='sync');if(v!=='sync')try{Q.syncStop()}catch(e){}$('viewLib').classList.toggle('hide',v!=='lib');$('viewSites').classList.toggle('hide',v!=='sites');$('viewMac').classList.toggle('hide',v!=='mac');$('viewHw').classList.toggle('hide',v!=='hw');$('viewTt').classList.toggle('hide',v!=='tt')}
+function showView(v){$('viewBk').classList.toggle('hide',v!=='bk');$('viewPlan').classList.toggle('hide',v!=='plan');$('viewStats').classList.toggle('hide',v!=='stats');$('viewSync').classList.toggle('hide',v!=='sync');for(const[k,id]of[['grades','viewGrades'],['cards','viewCards'],['report','viewReport']])$(id).classList.toggle('hide',v!==k);if(v!=='sync')try{Q.syncStop()}catch(e){}$('viewLib').classList.toggle('hide',v!=='lib');$('viewSites').classList.toggle('hide',v!=='sites');$('viewMac').classList.toggle('hide',v!=='mac');$('viewHw').classList.toggle('hide',v!=='hw');$('viewTt').classList.toggle('hide',v!=='tt')}
 document.querySelectorAll('.nav[data-f]').forEach(b=>b.onclick=()=>{
  document.querySelectorAll('.nav').forEach(x=>x.classList.toggle('on',x===b));
- const f=b.dataset.f,v=['sites','mac','hw','tt','bk','plan','stats','sync'].includes(f)?f:'lib';showView(v);if(f==='hw')renderHw();if(f==='tt')renderTt();if(f==='bk')bkUi();if(f==='plan')renderPlan();if(f==='stats')renderStats();
+ const f=b.dataset.f,v=['sites','mac','hw','tt','bk','plan','stats','sync','grades','cards','report'].includes(f)?f:'lib';showView(v);if(f==='hw')renderHw();if(f==='tt')renderTt();if(f==='bk')bkUi();if(f==='plan')renderPlan();if(f==='stats')renderStats();if(f==='grades')renderGrades();if(f==='cards')renderCards();if(f==='report')renderReport();
  if(v==='lib'){filter=f;render()}
 });
 $('q').addEventListener('input',()=>{render();clearTimeout(sT);sT=setTimeout(deepSearch,350)});
@@ -687,7 +918,7 @@ let sT=0;
 // ---------- fingerprint lock ----------
 let unlockFor=null;
 window.qUnlocked=(id,ok)=>{if(id!==unlockFor)return;unlockFor=null;if(ok){try{Q.setProp(id,'locked','')}catch(e){}render();lockUi()}};
-function lockUi(){const it=cur&&items.find(x=>x.id===cur.id);const L=!!(it&&it.locked);$('itLock').textContent=L?'🔓 شيل القفل':'🔒 قفل بالبصمة'}
+function lockUi(){const it=cur&&items.find(x=>x.id===cur.id);const L=!!(it&&it.locked);$('itShare').classList.toggle('hide',L);$('itLock').textContent=L?'🔓 شيل القفل':'🔒 قفل بالبصمة'}
 $('itLock').onclick=()=>{const it=items.find(x=>x.id===cur.id);if(!it)return;
  if(it.locked){unlockFor=it.id;Q.unlock(it.id);return}
  try{Q.setProp(it.id,'locked','1')}catch(e){}render();lockUi();$('itLock').textContent='🔒 صار مقفل ✓'};
@@ -747,6 +978,10 @@ $('floatGo').onclick=()=>{$('floatSheet').classList.remove('on');try{Q.floatPen(
 $('floatNo').onclick=()=>$('floatSheet').classList.remove('on');
 window.addEventListener('pageshow',floatUi);document.addEventListener('visibilitychange',()=>{if(!document.hidden)floatUi()});
 themeUi();render();renderSites();floatUi();
+{const P=new URLSearchParams(location.search),v=P.get('v'),g=P.get('get');
+ if(v||g)history.replaceState(null,'','home.html');
+ if(g){document.querySelector('.nav[data-f="sync"]').click();$('syIn').value=g;$('sySt').textContent='⏳ أستلم الدفتر من صاحبك…';try{Q.syncJoin(g,'{}')}catch(e){}}
+ else if(v){const b=document.querySelector('.nav[data-f="'+v+'"]');if(b)b.click()}}
 if(location.hash==='#new'){history.replaceState(null,'','home.html');openNew()}
 window.addEventListener('pageshow',()=>{render();renderSites()});
 }

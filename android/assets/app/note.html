@@ -107,6 +107,26 @@ html.dark .qk-pop{background:var(--surface);color:var(--ink)}
 .camshot{all:unset;width:70px;height:70px;border-radius:50%;background:#fff;box-shadow:0 0 0 5px rgba(255,255,255,.35);cursor:pointer}
 .timer{all:unset;position:fixed;top:60px;left:16px;z-index:6;background:#2f4fd8;color:#fff;font:700 15px var(--font);padding:7px 16px;border-radius:20px;box-shadow:0 4px 14px rgba(47,79,216,.35);cursor:pointer;font-variant-numeric:tabular-nums}
 .timer.rest{background:#0f9d58;box-shadow:0 4px 14px rgba(15,157,88,.35)}
+.focusv{position:fixed;inset:0;z-index:30;background:#0f172a;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font-family:var(--font);padding:20px;box-sizing:border-box}
+.focusv .fvinfo{position:absolute;top:18px;left:18px;right:auto;max-width:min(340px,calc(100vw - 36px));background:#1e293b;border-radius:16px;padding:12px 16px;font-size:14px;color:#cbd5e1;line-height:1.6}
+.focusv .fvinfo b{color:#fff}.focusv .fvinfo button{all:unset;cursor:pointer;margin-top:8px;background:#7c3aed;color:#fff;font-weight:700;padding:7px 12px;border-radius:10px}
+.focusv .ring{width:min(300px,70vw);height:min(300px,70vw);border-radius:50%;display:grid;place-items:center;margin-top:40px}
+.focusv .ring>div{width:86%;height:86%;border-radius:50%;background:#0f172a;display:grid;place-content:center;text-align:center}
+.focusv .ring b{font-size:min(64px,15vw);direction:ltr;font-variant-numeric:tabular-nums}.focusv .ring small{color:#94a3b8;font-size:16px}
+.focusv h3{margin:0;font-size:22px;text-align:center}
+.focusv .fvchips{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}.focusv .fvchips span{background:#1e293b;border-radius:99px;padding:8px 16px;font-size:14px;color:#cbd5e1}
+.focusv .fvbtns{display:flex;gap:12px;margin-top:8px;flex-wrap:wrap;justify-content:center}
+.focusv .fvbtns button{all:unset;cursor:pointer;padding:12px 20px;border-radius:14px;font-weight:700;position:relative;overflow:hidden;user-select:none;-webkit-user-select:none}
+.focusv .fvbtns .go{background:#7c3aed}.focusv .fvbtns .stop{background:#334155;color:#e2e8f0}
+.focusv .stop i{position:absolute;inset:0;width:0;background:#dc2626;transition:width 0s}.focusv .stop.hold i{width:100%;transition:width 2s linear}.focusv .stop span{position:relative}
+.wmark{position:fixed;z-index:24;background:rgba(99,102,241,.28);border-radius:5px;pointer-events:none}
+.wpop{position:fixed;z-index:25;width:min(360px,calc(100vw - 20px));background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 50px rgba(16,24,64,.28);padding:14px 16px;font-family:var(--font);box-sizing:border-box}
+.wpop .ww{display:flex;align-items:center;gap:10px}.wpop .ww b{font-size:22px}.wpop .ww span{color:var(--soft);font-size:15px}
+.wpop .wspk{all:unset;cursor:pointer;margin-inline-start:auto;width:38px;height:38px;border-radius:12px;background:var(--chip);display:grid;place-items:center}
+.wpop .wspk svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.wpop .wm{font-size:19px;font-weight:700;color:#2f4fd8;margin:8px 0 4px}.wpop .wex{color:var(--soft);font-size:14.5px;line-height:1.6}
+.wpop .wrow{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.wpop .wrow button{all:unset;cursor:pointer;background:var(--chip);border-radius:10px;padding:7px 11px;font-weight:600;font-size:14px}
+.wpop .wrow button:disabled{opacity:.6;cursor:default}
 .bigmsg{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%) scale(.9);z-index:21;background:var(--surface);color:var(--ink);font:700 20px var(--font);padding:22px 28px;border-radius:20px;box-shadow:0 18px 50px rgba(0,0,0,.3);opacity:0;transition:.3s;text-align:center;max-width:80vw}
 .bigmsg.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
 .recpill{all:unset;position:fixed;top:60px;left:50%;transform:translateX(-50%);z-index:6;background:#dc2626;color:#fff;font:700 15px var(--font);padding:7px 16px;border-radius:20px;box-shadow:0 4px 14px rgba(220,38,38,.35);cursor:pointer;font-variant-numeric:tabular-nums;animation:recp 1.6s infinite}

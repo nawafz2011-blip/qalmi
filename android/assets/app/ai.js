@@ -564,6 +564,58 @@ function examSheet() {
     } });
 }
 
+// ---------- a mind map of the lesson, drawn into a new notebook page you can write on ----------
+function mindMap() {
+  ask('ارسم لي خريطة ذهنية لهذا الدرس من صفحات الكتاب المرفقة: الفكرة الرئيسية في الوسط، ومن ٤ إلى ٦ فروع (التعريف، الأجزاء، الأنواع، القوانين، الأمثلة… حسب الدرس). كل فرع: عنوان من كلمة أو كلمتين، وتحته تفصيل قصير جداً (أقل من ٨ كلمات). رد بـ JSON فقط بدون أي كلام ثاني:\n{"center":"…","branches":[{"t":"…","d":"…"}]}',
+    { show: 'سوّ لي خريطة ذهنية للدرس 🧠', fresh: true, quiet: '🧠 أرسم الخريطة…', onDone: (reply, a) => {
+      let j = null; try { const t = reply.replace(/```(json)?/g, ''); j = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); } catch (e) {}
+      if (!j || !j.center || !Array.isArray(j.branches) || !j.branches.length) { a.classList.add('e'); a.innerHTML = md('ما طلعت الخريطة صح. جرب مرة ثانية.'); return; }
+      let meta0 = {}; try { meta0 = N().meta || {}; } catch (e) {}
+      const title = ('خريطة: ' + j.center).slice(0, 50);
+      let id = ''; try { id = Q.createNotebook(title, 'blank'); } catch (e) {}
+      if (!id) { a.classList.add('e'); a.innerHTML = md('ما قدرت أسوي الدفتر.'); return; }
+      try { Q.saveInk(id, JSON.stringify({ 0: mindInk(j) })); Q.setPages(id, 1); if (meta0.folder) Q.setProp(id, 'folder', meta0.folder); } catch (e) {}
+      a.innerHTML = md('✓ رسمت الخريطة في دفتر جديد **' + title + '**. كل شي فيها تقدر تحرّكه بأداة التحديد، وتكتب عليها بالقلم.');
+      const b = el('button', 'spk', a, '🧠 افتح الخريطة'); b.type = 'button'; b.onclick = () => { location.href = 'note.html?id=' + id; };
+    } });
+}
+function mindInk(j) {
+  const COL = ['#2563eb', '#16a34a', '#db2777', '#f59e0b', '#7c3aed', '#0d9488'], out = [], r1 = v => Math.round(v * 10) / 10;
+  const box = (x0, y0, x1, y1, c, w) => out.push({ k: 'shape', c, w, p: [x0, y0, x1, y0, x1, y1, x0, y1, x0, y0].map(r1) });
+  const text = (v, cx, y, s, c, maxW) => { const t = wrapAr(v, s, maxW), rtl = /[؀-ۿ]/.test(v); out.push({ t: 'text', c, s, x: r1(rtl ? cx + t.w / 2 : cx - t.w / 2), y: r1(y), rtl, v: t.v, bw: r1(t.w), bh: r1(t.n * s * 1.3) }); return t; };
+  const CX = 500, CY = 700, br = j.branches.slice(0, 6), n = br.length;
+  // the main idea
+  const ct = wrapAr(j.center, 34, 300), cw = ct.w + 50, ch = ct.n * 34 * 1.3 + 36;
+  const cbox = [CX - cw / 2, CY - ch / 2, CX + cw / 2, CY + ch / 2];
+  br.forEach((b, i) => {
+    const ang = -Math.PI / 2 + (i + 0.5) / n * Math.PI * 2, c = COL[i % COL.length];
+    const nx = CX + Math.cos(ang) * 330, ny = CY + Math.sin(ang) * 470;
+    const tt = wrapAr(b.t || '', 26, 260), dt = wrapAr(b.d || '', 19, 260);
+    const w = Math.max(tt.w, dt.w) + 36, h = tt.n * 26 * 1.3 + (b.d ? dt.n * 19 * 1.3 + 8 : 0) + 28;
+    const x0 = Math.max(20, Math.min(980 - w, nx - w / 2)), y0 = Math.max(30, Math.min(1380 - h, ny - h / 2)), mx = x0 + w / 2, my = y0 + h / 2;
+    // a soft curve from the middle to the branch, stopping at both boxes
+    const pts = [], clipC = (x, y) => x > cbox[0] - 4 && x < cbox[2] + 4 && y > cbox[1] - 4 && y < cbox[3] + 4, clipB = (x, y) => x > x0 - 4 && x < x0 + w + 4 && y > y0 - 4 && y < y0 + h + 4;
+    const qx = (CX + mx) / 2 + (my - CY) * 0.15, qy = (CY + my) / 2 - (mx - CX) * 0.15;
+    for (let k = 0; k <= 24; k++) { const t = k / 24, x = (1 - t) * (1 - t) * CX + 2 * (1 - t) * t * qx + t * t * mx, y = (1 - t) * (1 - t) * CY + 2 * (1 - t) * t * qy + t * t * my; if (!clipC(x, y) && !clipB(x, y)) pts.push(r1(x), r1(y)); }
+    if (pts.length >= 4) out.push({ k: 'shape', c, w: 4, p: pts });
+    box(x0, y0, x0 + w, y0 + h, c, 4);
+    text(b.t || '', mx, y0 + 14, 26, '#111111', 260);
+    if (b.d) text(b.d, mx, y0 + 14 + tt.n * 26 * 1.3 + 8, 19, '#475569', 260);
+  });
+  box(cbox[0], cbox[1], cbox[2], cbox[3], '#2f4fd8', 7);
+  text(j.center, CX, cbox[1] + 18, 34, '#2f4fd8', 300);
+  return out;
+}
+
+// ---------- the meaning of one word from the book ----------
+async function word(w, sentence) {
+  if (!key()) throw new Error('معنى الكلمة يحتاج Gemini. حط المفتاح من المساعد ✨ ← ⚙');
+  if (!navigator.onLine) throw new Error('معنى الكلمة يحتاج نت');
+  const sys = 'You help a Saudi school student understand one word from their school book. Reply with JSON only: {"w":"the word in its dictionary form","say":"how to pronounce it, written in Arabic letters with harakat (only for English words, else empty)","m":"the meaning in simple Arabic, 2-6 words","ex":"the given sentence (or a short part of it) translated or rephrased in simple Saudi-friendly Arabic, with the word\'s meaning in it"}. If the word is Arabic, explain it in simpler Arabic and leave say empty.';
+  const t = await gemini([{ role: 'user', parts: [{ text: 'الكلمة: ' + w + '\nالجملة: ' + (sentence || '') }] }], sys, () => {}, new AbortController().signal);
+  return JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1));
+}
+
 // ---------- quick buttons ----------
 const ACT = [
   ['اشرح الدرس', 'pri', () => ask('اشرح لي هذا الدرس كامل من صفحات الكتاب المرفقة: الفكرة الرئيسية، المفاهيم والقوانين، ومثال محلول على طريقة الكتاب. اذكر أرقام الصفحات.', { show: 'اشرح الدرس', fresh: true })],
@@ -575,6 +627,7 @@ const ACT = [
   ['لخّص', '', () => ask('لخّص لي الدرس في نقاط قصيرة للمراجعة قبل الاختبار، مع أهم القوانين/التعريفات.', { show: 'لخّص الدرس', fresh: true })],
   ['بطاقات حفظ 🗂️', '', () => cardsMenu()],
   ['ورقة اختبار 📝', '', () => examSheet()],
+  ['خريطة ذهنية 🧠', '', () => mindMap()],
   ['ترجم 🔤', '', () => pick('ترجم', 'ترجم النص اللي في الجزء المحدد للعربي ترجمة واضحة. بعدها اكتب أهم الكلمات الصعبة فيه: الكلمة بالإنجليزي، نطقها بالحروف العربية، ومعناها. إذا النص عربي، اشرح معناه بكلمات أسهل.', false, 'ترجم هذا')],
   ['اختبرني', '', () => ask('اختبرني في هذا الدرس من الكتاب: اسألني ٥ أسئلة متنوعة (اختيار من متعدد، صح وخطأ، مسألة قصيرة) سؤال واحد كل مرة فقط. انتظر جوابي، صححه مع تعليل قصير من الدرس، ثم السؤال اللي بعده. في النهاية أعطني درجتي من ٥ ونصيحة. ابدأ بالسؤال الأول الآن.', { show: 'اختبرني', fresh: true })]
 ];
@@ -625,6 +678,14 @@ function showDeck(deck) {
   let queue = deck.cards.map((c, i) => i), first = new Set(), seen = new Set(), done = 0;
   const head = el('div', 'dhead', b), card = el('div', 'fcard', b), row = el('div', 'crow', b);
   const no = el('button', 'cbtn s', row, 'ما عرفتها ↺'), yes = el('button', 'cbtn', row, 'عرفتها ✓');
+  // remember each answer so «مراجعة البطاقات» in the home page brings the card back at the right time
+  const mark = (k, knew) => {
+    const D = [1, 3, 7, 14, 30, 60], c = deck.cards[k], d = new Date();
+    if (knew) c.box = Math.min(5, c.box == null ? 2 : c.box + 1); else c.box = 0;
+    d.setDate(d.getDate() + D[c.box]); c.due = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const key = deckKey(), cur = LS.get(key, null); if (cur && cur.cards && cur.cards.length === deck.cards.length) LS.set(key, deck);
+    try { const L = JSON.parse(localStorage.getItem('qalami:cardlog')) || {}, t = new Date(), ts = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); L[ts] = L[ts] || { n: 0, k: 0 }; L[ts].n++; if (knew) L[ts].k++; localStorage.setItem('qalami:cardlog', JSON.stringify(L)); } catch (e) {}
+  };
   const show = () => {
     if (!queue.length) {
       card.className = 'fcard end'; card.innerHTML = '';
@@ -640,8 +701,8 @@ function showDeck(deck) {
     fr.innerHTML = md(c.q); el('small', '', fr, 'اضغط عشان تشوف الجواب'); bk.innerHTML = md(c.a);
   };
   card.onclick = () => card.classList.toggle('flip');
-  yes.onclick = () => { const k = queue.shift(); if (!seen.has(k)) first.add(k); seen.add(k); done++; show(); };
-  no.onclick = () => { const k = queue.shift(); seen.add(k); queue.push(k); show(); };
+  yes.onclick = () => { const k = queue.shift(); if (!seen.has(k)) { first.add(k); mark(k, true); } seen.add(k); done++; show(); };
+  no.onclick = () => { const k = queue.shift(); if (!seen.has(k)) mark(k, false); seen.add(k); queue.push(k); show(); };
   show(); log.scrollTop = log.scrollHeight;
 }
 async function pick(kind, prompt, vision, label) {
@@ -663,4 +724,4 @@ async function transcribe(b64) {
   const sys = 'You transcribe handwriting exactly. Output only the text written in the image, nothing else: no quotes, no explanations. Keep the original language (Arabic or English), line breaks, numbers and math symbols (use × ÷ = + − / and ² ³). If a word is unclear, write your best guess.';
   return await gemini([{ role: 'user', parts: [{ inline_data: { mime_type: 'image/jpeg', data: b64 } }, { text: 'اكتب النص المكتوب بخط اليد في الصورة بالضبط.' }] }], sys, () => {}, new AbortController().signal);
 }
-window.QAI = { toggle, ask, engine, lesson, transcribe, solve, pageToText, read: readAloud, stopRead: stopSpeech };
+window.QAI = { toggle, ask, engine, lesson, transcribe, solve, pageToText, read: readAloud, stopRead: stopSpeech, word };

@@ -178,7 +178,7 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView v, String url) {
                 showUrl(url);
                 if (url.startsWith("http") && !isApp(url)) v.evaluateJavascript(toolJs, null);
-                if (url.startsWith("http") && !HOME.equals(url)) prefs.edit().putString("last", url).apply();
+                if (url.startsWith("http") && !HOME.equals(url) && !url.contains("?get=") && !url.contains("?v=")) prefs.edit().putString("last", url).apply();
                 else if (HOME.equals(url)) prefs.edit().remove("last").apply();
             }
 
@@ -472,6 +472,36 @@ public class MainActivity extends Activity {
 
     // ---------- fingerprint lock for private notebooks ----------
     boolean floatAsked;
+    String ttsLang = "ar";
+
+    // ---------- focus mode: pin the app to the screen and silence notifications (if allowed) ----------
+    String focus(boolean on) {
+        final boolean[] dnd = { false };
+        java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+        runOnUiThread(() -> {
+            try {
+                android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                boolean can = nm != null && nm.isNotificationPolicyAccessGranted();
+                if (on) {
+                    try { startLockTask(); } catch (Exception ignored) { }
+                    if (can) {
+                        if (!prefs.contains("dnd_before")) prefs.edit().putInt("dnd_before", nm.getCurrentInterruptionFilter()).apply();
+                        nm.setInterruptionFilter(android.app.NotificationManager.INTERRUPTION_FILTER_PRIORITY);
+                        dnd[0] = true;
+                    }
+                } else {
+                    try { stopLockTask(); } catch (Exception ignored) { }
+                    if (can && prefs.contains("dnd_before")) {
+                        nm.setInterruptionFilter(prefs.getInt("dnd_before", android.app.NotificationManager.INTERRUPTION_FILTER_ALL));
+                        prefs.edit().remove("dnd_before").apply();
+                    }
+                }
+            } catch (Exception ignored) { }
+            done.countDown();
+        });
+        try { done.await(2, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) { }
+        return dnd[0] ? "ok" : "perm";
+    }
     Sync sync;
     Sync sync() { if (sync == null) sync = new Sync(lib, getCacheDir(), js -> runOnUiThread(() -> web.evaluateJavascript("window.qSync&&window.qSync(" + js + ")", null))); return sync; }
 
@@ -661,8 +691,9 @@ public class MainActivity extends Activity {
             }));
             return;
         }
-        if (!ttsReady) { ttsEvent("nolang"); return; }
+        if (!ttsReady && !"en".equals(ttsLang)) { ttsEvent("nolang"); return; }
         tts.stop();
+        tts.setLanguage("en".equals(ttsLang) ? java.util.Locale.US : new java.util.Locale("ar", "SA"));
         // long answers are spoken in pieces (the engine has a length limit)
         int max = Math.max(500, android.speech.tts.TextToSpeech.getMaxSpeechInputLength() - 100), n = 0;
         String pre = "q" + System.currentTimeMillis() + "-";
@@ -921,6 +952,7 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface public String syncHost(String local) { return onApp ? sync().host(local) : null; }
+        @JavascriptInterface public String shareHost(String id, String local) { return onApp && lib.dir(id).isDirectory() ? sync().host(local, id) : null; }
         @JavascriptInterface public void syncJoin(String code, String local) { if (onApp) sync().join(code, local); }
         @JavascriptInterface public void syncStop() { if (onApp && sync != null) sync.stop(); }
         @JavascriptInterface public double lastBackup() { return getSharedPreferences("qalami", MODE_PRIVATE).getLong("lastBackup", 0); }
@@ -940,7 +972,14 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean isUnlocked(String id) { return onApp && unlocked.contains(id); }
         @JavascriptInterface public void unlock(String id) { if (onApp) runOnUiThread(() -> askUnlock(id)); }
 
-        @JavascriptInterface public void speak(String text) { if (onApp) runOnUiThread(() -> say(text)); }
+        @JavascriptInterface public void speak(String text) { if (onApp) runOnUiThread(() -> { ttsLang = "ar"; say(text); }); }
+        @JavascriptInterface public void speakLang(String text, String lang) { if (onApp) runOnUiThread(() -> { ttsLang = "en".equals(lang) ? "en" : "ar"; say(text); }); }
+        @JavascriptInterface public void widget(String json) { if (onApp) Widget.save(MainActivity.this, json); }
+        @JavascriptInterface public String focusOn() { return onApp ? focus(true) : ""; }
+        @JavascriptInterface public void focusOff() { if (onApp) focus(false); }
+        @JavascriptInterface public void focusPerm() {
+            if (onApp) runOnUiThread(() -> { try { startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)); } catch (Exception e) { toast("افتح الإعدادات ← الإشعارات ← عدم الإزعاج، واسمح لقلمي"); } });
+        }
         @JavascriptInterface public void stopSpeak() { if (onApp) runOnUiThread(() -> { if (tts != null) tts.stop(); }); }
 
         @JavascriptInterface public void exportPart(String title, String b64, boolean first, boolean done) { filePart(title, "pdf", b64, first, done); }

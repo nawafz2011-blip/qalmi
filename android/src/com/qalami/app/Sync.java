@@ -57,13 +57,23 @@ public class Sync {
     }
 
     // ---------- the zip both sides send: library.json, local.json, docs/... with their real times ----------
-    void writeZip(File f, String local) throws Exception {
+    void writeZip(File f, String local) throws Exception { writeZip(f, local, null, false); }
+
+    /** only: just that one notebook or book (sharing with a friend); none: nothing at all (receiving a share) */
+    void writeZip(File f, String local, String only, boolean none) throws Exception {
         byte[] buf = new byte[1 << 16];
+        JSONArray all = lib.all(), l = new JSONArray();
+        if (only == null && !none) l = all;
+        else if (only != null) for (int i = 0; i < all.length(); i++) {
+            JSONObject o = all.optJSONObject(i);
+            if (o != null && only.equals(o.optString("id"))) { o = new JSONObject(o.toString()); o.remove("folder"); o.remove("locked"); o.put("opened", System.currentTimeMillis()); l.put(o); }
+        }
         try (ZipOutputStream z = new ZipOutputStream(new BufferedOutputStream(new FileOutputStream(f), 1 << 16))) {
             z.setLevel(1);
-            z.putNextEntry(new ZipEntry("library.json")); z.write(lib.all().toString().getBytes("UTF-8")); z.closeEntry();
+            z.putNextEntry(new ZipEntry("library.json")); z.write(l.toString().getBytes("UTF-8")); z.closeEntry();
             z.putNextEntry(new ZipEntry("local.json")); z.write((local == null ? "{}" : local).getBytes("UTF-8")); z.closeEntry();
-            addDir(z, lib.root, "docs", buf);
+            if (only != null) addDir(z, new File(lib.root, only), "docs/" + only, buf);
+            else if (!none) addDir(z, lib.root, "docs", buf);
         }
     }
 
@@ -142,7 +152,10 @@ public class Sync {
     static String q(String s) { return JSONObject.quote(s); }
 
     // ---------- this device waits ----------
-    synchronized String host(String local) {
+    synchronized String host(String local) { return host(local, null); }
+
+    /** share: the id of one notebook to give to a friend (their library is not taken) */
+    synchronized String host(String local, String share) {
         stop();
         String ip = myIp();
         if (ip == null) return null;
@@ -160,15 +173,15 @@ public class Sync {
                         DataOutputStream o = new DataOutputStream(new BufferedOutputStream(s.getOutputStream(), 1 << 16));
                         String hello = in.readUTF();
                         if (!("QALAMI1 " + myPin).equals(hello)) { o.writeUTF("BADPIN"); o.flush(); continue; }
-                        o.writeUTF("OK"); o.flush();
+                        o.writeUTF(share == null ? "OK" : "SHARE"); o.flush();
                         out.event("'busy'");
                         File got = new File(cache, "sync-in.zip"), mine = new File(cache, "sync-out.zip");
                         recv(in, got);
-                        writeZip(mine, local);
+                        writeZip(mine, local, share, false);
                         send(o, mine);
-                        String theirs = merge(got);
+                        String theirs = share == null ? merge(got) : "{}";
                         got.delete(); mine.delete();
-                        out.event("'done'," + q(theirs));
+                        out.event(share == null ? "'done'," + q(theirs) : "'shared'");
                         break;
                     }
                 }
@@ -197,14 +210,16 @@ public class Sync {
                     DataInputStream in = new DataInputStream(new BufferedInputStream(s.getInputStream(), 1 << 16));
                     DataOutputStream o = new DataOutputStream(new BufferedOutputStream(s.getOutputStream(), 1 << 16));
                     o.writeUTF("QALAMI1 " + p[1].replaceAll("\\D", "")); o.flush();
-                    if (!"OK".equals(in.readUTF())) { out.event("'error'," + q("الرمز غلط")); return; }
+                    String ans = in.readUTF();
+                    boolean gift = "SHARE".equals(ans);   // the other device is giving us one notebook: send nothing of ours
+                    if (!"OK".equals(ans) && !gift) { out.event("'error'," + q("الرمز غلط")); return; }
                     File mine = new File(cache, "sync-out.zip"), got = new File(cache, "sync-in.zip");
-                    writeZip(mine, local);
+                    writeZip(mine, gift ? "{}" : local, null, gift);
                     send(o, mine);
                     recv(in, got);
                     String theirs = merge(got);
                     got.delete(); mine.delete();
-                    out.event("'done'," + q(theirs));
+                    out.event(gift ? "'got'," + q(theirs) : "'done'," + q(theirs));
                 }
             } catch (java.net.ConnectException | java.net.SocketTimeoutException | java.net.NoRouteToHostException e) {
                 out.event("'error'," + q("ما لقيت الجهاز الثاني. تأكد إنه فاتح «استقبل» وإن الجهازين على نفس الواي فاي."));

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.qalami.app" android:versionCode="27" android:versionName="4.3">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.qalami.app" android:versionCode="28" android:versionName="4.4">
   <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34"/>
   <uses-permission android:name="android.permission.INTERNET"/>
   <uses-permission android:name="android.permission.CAMERA"/>
@@ -11,6 +11,7 @@
   <uses-permission android:name="android.permission.RECORD_AUDIO"/>
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+  <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY"/>
   <uses-feature android:name="android.hardware.camera" android:required="false"/>
   <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
   <queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>
@@ -23,6 +24,10 @@
     <activity android:name=".RemoteActivity" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize|keyboard" android:windowSoftInputMode="adjustNothing|stateHidden"/>
     <activity android:name=".ShotActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="com.qalami.app.shot" android:noHistory="false"/>
     <service android:name=".FloatPen" android:exported="false" android:foregroundServiceType="specialUse|mediaProjection"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Floating pen that lets the user write on top of the screen"/></service>
+    <receiver android:name=".Widget" android:exported="true" android:label="قلمي: مذاكرة اليوم">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info"/>
+    </receiver>
     <receiver android:name=".Reminder" android:exported="false">
       <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter>
     </receiver>
