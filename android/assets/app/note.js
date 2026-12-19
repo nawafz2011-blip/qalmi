@@ -603,6 +603,7 @@ function drawItem(ctx, s, k, fade) {
     else { ctx.fillStyle = 'rgba(120,130,150,.15)'; ctx.fillRect(s.x * k, s.y * k, s.w * k, s.h * k); }
     return;
   }
+  if (s.t === 'cover') { drawCover(ctx, s, k); return; }
   if (s.t === 'text') {
     ctx.globalAlpha = a0; ctx.fillStyle = nc(ctx, s.c); ctx.shadowBlur = 0;
     ctx.font = (s.s * k) + 'px Plex, system-ui, sans-serif'; ctx.textBaseline = 'top';
@@ -641,7 +642,7 @@ function drawItem(ctx, s, k, fade) {
 }
 // highlighter goes on its own layer that is multiplied onto the page (text stays black under it);
 // pens go on the layer above, solid, like real ink
-function hlFirst(list) { list = list || []; const im = s => s.t === 'img', h = s => !s.t && kindOf(s) === 'hl'; return list.filter(im).concat(list.filter(h), list.filter(s => !im(s) && !h(s))); }
+function hlFirst(list) { list = list || []; const im = s => s.t === 'img', h = s => !s.t && kindOf(s) === 'hl', cv = s => s.t === 'cover'; return list.filter(im).concat(list.filter(h), list.filter(s => !im(s) && !h(s) && !cv(s)), list.filter(cv)); }
 function paintInk(i, ctx, hctx, k) {
   const now = performance.now(), isHl = s => !s.t && kindOf(s) === 'hl';
   const put = (s, f) => drawItem(isHl(s) ? hctx : ctx, s, k, f);
@@ -730,10 +731,10 @@ function redo() {
 }
 
 // ---------- geometry ----------
-function boxOf(s) { return s.t === 'img' ? [s.x, s.y, s.x + s.w, s.y + s.h] : textBox(s); }
+function boxOf(s) { return s.t === 'img' || s.t === 'cover' ? [s.x, s.y, s.x + s.w, s.y + s.h] : textBox(s); }
 function textBox(s) { const x1 = s.rtl ? s.x - s.bw : s.x; return [x1, s.y, x1 + s.bw, s.y + s.bh]; }
 function hit(s, x, y, r) {
-  if (s.t === 'img') return false;   // the eraser leaves pictures alone; delete them with the lasso
+  if (s.t === 'img' || s.t === 'cover') return false;   // the eraser leaves pictures and covers alone; delete them with the lasso
   if (s.t === 'text') { const b = textBox(s); return x >= b[0] - r && x <= b[2] + r && y >= b[1] - r && y <= b[3] + r; }
   const m = r + s.w / 2, p = s.p;
   if (p.length <= 2) return Math.hypot(p[0] - x, p[1] - y) < m;
@@ -755,7 +756,7 @@ function inPoly(x, y, poly) {
 function bounds(items) {
   let a = [1e9, 1e9, -1e9, -1e9];
   for (const s of items) {
-    if (s.t === 'text' || s.t === 'img') { const b = boxOf(s); a = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]; continue; }
+    if (s.t) { const b = boxOf(s); a = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]; continue; }
     for (let i = 0; i < s.p.length; i += 2) { a[0] = Math.min(a[0], s.p[i] - s.w / 2); a[2] = Math.max(a[2], s.p[i] + s.w / 2); a[1] = Math.min(a[1], s.p[i + 1] - s.w / 2); a[3] = Math.max(a[3], s.p[i + 1] + s.w / 2); }
   }
   return a;
@@ -804,6 +805,8 @@ function makeSel(page, items) {
   act('كبّر', () => grow(1.2));
   act('صغّر', () => grow(1 / 1.2));
   act('لوّن', () => { record(page); const c = slots[S.slot].c; S.sel.items.forEach(s => s.c = c); drawInk(page); save(); say('تلوّن'); });
+  act('صورة', () => { const b = bounds(S.sel.items); cropClip(page, b[0] - 6, b[1] - 6, b[2] + 6, b[3] + 6); });
+  if (S.sel.items.some(x => x.t !== 'cover')) act('غطّها', () => { const b = bounds(S.sel.items); addCover(page, b[0] - 6, b[1] - 6, b[2] + 6, b[3] + 6); });
   if (S.sel.items.some(x => !x.t)) { act('حل ✨', () => solveInk(page, S.sel.items)); act('حوّل لكتابة', () => toText(page, S.sel.items)); }
   act('تم', () => clearSel());
   let drag = null;
@@ -823,13 +826,13 @@ function makeSel(page, items) {
 }
 function scaleItem(s, f, cx, cy) {
   const X = v => cx + (v - cx) * f, Y = v => cy + (v - cy) * f;
-  if (s.t === 'img') { s.x = r1(X(s.x)); s.y = r1(Y(s.y)); s.w = r1(s.w * f); s.h = r1(s.h * f); return; }
+  if (s.t === 'img' || s.t === 'cover') { s.x = r1(X(s.x)); s.y = r1(Y(s.y)); s.w = r1(s.w * f); s.h = r1(s.h * f); return; }
   if (s.t === 'text') { s.x = r1(X(s.x)); s.y = r1(Y(s.y)); s.s = r1(s.s * f); s.bw = r1(s.bw * f); s.bh = r1(s.bh * f); return; }
   for (let i = 0; i < s.p.length; i += 2) { s.p[i] = r1(X(s.p[i])); s.p[i + 1] = r1(Y(s.p[i + 1])); }
   s.w = r1(s.w * f);
 }
 function move(s, dx, dy) {
-  if (s.t === 'text' || s.t === 'img') { s.x += dx; s.y += dy; return; }
+  if (s.t) { s.x += dx; s.y += dy; return; }
   for (let i = 0; i < s.p.length; i += 2) { s.p[i] += dx; s.p[i + 1] += dy; }
 }
 
@@ -885,6 +888,7 @@ pagesEl.addEventListener('pointerdown', e => {
   if ((S.penSeen && e.pointerType === 'touch') || S.pid !== null || pinch) return;
   e.preventDefault(); hover.style.display = 'none';
   const [x, y, perPx] = units(e, c), i = +c.dataset.i;
+  if (S.tool !== 'lasso' && S.tool !== 'eraser' && coverTap(i, x, y)) { coverDone = true; return; }
   if (S.tool === 'text') {
     const old = (ink[i] || []).slice().reverse().find(s => s.t === 'text' && hit(s, x, y, 6));
     openText(i, c, old ? old.x : x, old ? old.y : y, old); return;
@@ -1012,18 +1016,19 @@ function end(e) {
   if (s.k === 'lasso') {
     const poly = s.p;
     const picked = (ink[i] || []).filter(it => {
-      if (it.t === 'text' || it.t === 'img') { const b = boxOf(it); return inPoly((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, poly); }
+      if (it.t) { const b = boxOf(it); return inPoly((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, poly); }
       let inside = 0; const n = it.p.length / 2;
       for (let j = 0; j < it.p.length; j += 2) if (inPoly(it.p[j], it.p[j + 1], poly)) inside++;
       return inside / n >= 0.5;
     });
-    drawInk(i); makeSel(i, picked); return;
+    drawInk(i); if (picked.length) makeSel(i, picked); else regionSel(i, poly); return;
   }
   if (s.k === 'temp') { S.temp.push({ page: i, s }); tempLast = performance.now(); if (!fading) requestAnimationFrame(fadeLoop); return; }
   delete s.a;
   if (REC) { s.ar = REC.rec; s.at = Math.max(0, Math.round(performance.now() - REC.t0 - 800)); }
   record(i);
   (ink[i] = ink[i] || []).push(s); drawInk(i); save();
+  autoPage(i, s);
 }
 pagesEl.addEventListener('pointerup', end);
 pagesEl.addEventListener('pointercancel', e => { eraserRing(null); if (e.pointerId === S.pid && S.cur && S.cur.k !== 'temp') { S.cur = null; S.pid = null; drawInk(S.curPage); } else end(e); });
@@ -1071,6 +1076,7 @@ sc.addEventListener('touchstart', e => {
   }
 }, { passive: false });
 sc.addEventListener('touchmove', e => {
+  if (pgDrag) { e.preventDefault(); return; }
   const ts = touchesFor(e);
   if (pinch && ts.length >= 2) {
     e.preventDefault();
@@ -1172,7 +1178,14 @@ function pageNear(x, y) {
 }
 // zoomed out to many pages: a tap opens that page at normal size
 pagesEl.addEventListener('click', e => {
-  if (COLS < 2) return;
+  if (pgHold.skip) { pgHold.skip = false; return; }
+  if (COLS < 2) {
+    if (coverDone) { coverDone = false; return; }
+    const c = e.target.closest && e.target.closest('canvas.ink'); if (!c || !downAt) return;
+    if (Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 10 || performance.now() - downAt.t > 450) return;
+    const [x, y] = units(e, c); coverTap(+c.dataset.i, x, y);
+    return;
+  }
   const el = e.target.closest && e.target.closest('.page'); if (!el) return;
   const i = +el.dataset.i; Z = 1; layout(); scrollToPage(i);
 });
@@ -2136,6 +2149,181 @@ sc.addEventListener('contextmenu', e => { if (!pdf) return; e.preventDefault(); 
 document.addEventListener('pointerdown', e => { if (wpop && !wpop.contains(e.target)) closeWord(); }, true);
 sc.addEventListener('scroll', () => { if (wpop) closeWord(); }, { passive: true });
 
+
+// ---------- hide answers: a coloured cover you tap to peek under ----------
+const OPEN = new Set();   // covers opened right now (they close again when the page is reopened)
+let coverDone = false, downAt = null;
+pagesEl.addEventListener('pointerdown', e => { downAt = { x: e.clientX, y: e.clientY, t: performance.now() }; }, true);
+function drawCover(ctx, s, k) {
+  const x = s.x * k, y = s.y * k, w = s.w * k, h = s.h * k, r = Math.min(10 * k, w / 4, h / 4);
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.shadowBlur = 0;
+  const rr = () => { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); };
+  if (OPEN.has(s)) {
+    ctx.setLineDash([8 * k, 6 * k]); ctx.strokeStyle = s.c || '#f5b400'; ctx.lineWidth = 2.5 * k; rr(); ctx.stroke(); ctx.setLineDash([]);
+    // small tab in the corner: tap it to cover again
+    const t = Math.min(44, s.w, s.h) * k; ctx.fillStyle = s.c || '#f5b400'; ctx.beginPath(); ctx.moveTo(x + w - t, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + t); ctx.closePath(); ctx.fill();
+    return;
+  }
+  ctx.fillStyle = s.c || '#ffcf3f'; rr(); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,.12)'; ctx.lineWidth = 1.5 * k; rr(); ctx.stroke();
+  const fs = Math.min(26, s.h * 0.4, s.w / 6) * k;
+  if (fs > 7) { ctx.fillStyle = 'rgba(60,40,0,.72)'; ctx.font = '600 ' + fs + 'px Plex, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'rtl'; ctx.fillText('اضغط وشوف الجواب', x + w / 2, y + h / 2); ctx.textAlign = 'start'; }
+}
+function addCover(page, x1, y1, x2, y2) {
+  const PH = U * ratio;
+  x1 = Math.max(0, x1); y1 = Math.max(0, y1); x2 = Math.min(U, x2); y2 = Math.min(PH, y2);
+  if (x2 - x1 < 12 || y2 - y1 < 12) { say('حدد مكان أكبر'); return; }
+  record(page);
+  const it = { t: 'cover', x: r1(x1), y: r1(y1), w: r1(x2 - x1), h: r1(y2 - y1) };
+  (ink[page] = ink[page] || []).push(it); clearSel(); drawInk(page); save();
+  say('تغطّى. اضغط عليه وتشوف اللي تحته');
+}
+// tap on a cover: open it; tap the corner of an open one: close it. Returns true if a cover took the tap.
+function coverTap(i, x, y) {
+  const list = ink[i] || [];
+  for (let j = list.length - 1; j >= 0; j--) {
+    const s = list[j]; if (s.t !== 'cover') continue;
+    if (x < s.x || x > s.x + s.w || y < s.y || y > s.y + s.h) continue;
+    if (!OPEN.has(s)) { OPEN.add(s); drawInk(i); return true; }
+    const t = Math.min(44, s.w, s.h) + 14;
+    if (x > s.x + s.w - t && y < s.y + t) { OPEN.delete(s); drawInk(i); return true; }
+    return false;
+  }
+  return false;
+}
+
+// ---------- empty lasso = a piece of the page: copy it as a picture, or cover it ----------
+function regionSel(page, poly) {
+  clearSel();
+  let a = [1e9, 1e9, -1e9, -1e9];
+  for (let j = 0; j < poly.length; j += 2) { a[0] = Math.min(a[0], poly[j]); a[1] = Math.min(a[1], poly[j + 1]); a[2] = Math.max(a[2], poly[j]); a[3] = Math.max(a[3], poly[j + 1]); }
+  if (a[2] - a[0] < 25 || a[3] - a[1] < 25) { say('ما تحدد شي. لف حول الكتابة أو حول جزء من الصفحة'); return; }
+  const b = a.slice(), p = pages[page]; if (!p) return;
+  selEl = mk('div', 'sel', p.el); selBar = mk('div', 'selbar', p.el);
+  S.sel = { page, items: [{ t: 'img', x: b[0], y: b[1], w: b[2] - b[0], h: b[3] - b[1] }], region: true };
+  const act = (n, fn) => { const bt = mk('button', '', selBar, n); bt.type = 'button'; bt.onclick = fn; };
+  act('انسخها صورة', () => cropClip(page, b[0], b[1], b[2], b[3]));
+  act('غطّها', () => addCover(page, b[0], b[1], b[2], b[3]));
+  act('إلغاء', () => clearSel());
+  selEl.style.cursor = 'default';
+  placeSel();
+}
+// draw part of a page (book page or paper, plus the writing) into a picture and keep it to paste anywhere
+async function cropClip(page, x1, y1, x2, y2) {
+  const PH = U * ratio;
+  x1 = Math.max(0, x1); y1 = Math.max(0, y1); x2 = Math.min(U, x2); y2 = Math.min(PH, y2);
+  const rw = x2 - x1, rh = y2 - y1; if (rw < 10 || rh < 10) return;
+  const d = Math.min(3, 1400 / rw, 1400 / rh);   // pixels per unit
+  const c = document.createElement('canvas'); c.width = Math.round(rw * d); c.height = Math.round(rh * d);
+  const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+  say('لحظة...');
+  try { await renderPage(pages[page], ctx, U * d, PH * d, x1 * d, y1 * d).promise; } catch (e) {}
+  ctx.save(); ctx.translate(-x1 * d, -y1 * d);
+  for (const s of hlFirst(ink[page])) if (s.t !== 'cover') drawItem(ctx, s, d);
+  ctx.restore(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  const clip = { src: c.toDataURL('image/jpeg', 0.88), w: r1(rw), h: r1(rh), at: Date.now(), from: id };
+  try { localStorage.setItem('qalami:clip', JSON.stringify(clip)); } catch (e) { say('الصورة كبيرة، حدد جزء أصغر'); return; }
+  clearSel(); clipUi();
+  say('انحفظت. افتح دفترك واضغط «الصق»');
+}
+const clipBox = mk('div', 'clipbox', document.body);
+function clipUi() {
+  let c = null; try { c = JSON.parse(localStorage.getItem('qalami:clip')); } catch (e) {}
+  clipBox.textContent = '';
+  if (!c || Date.now() - c.at > 6 * 3600e3 || document.body.classList.contains('locked')) { clipBox.classList.remove('on'); return; }
+  const im = mk('img', '', clipBox); im.src = c.src; im.alt = '';
+  const go = mk('button', 'go', clipBox, 'الصق'); go.type = 'button';
+  const x = mk('button', 'x', clipBox, '×'); x.type = 'button'; x.setAttribute('aria-label', 'تجاهل');
+  go.onclick = () => pasteClip(c);
+  x.onclick = () => { localStorage.removeItem('qalami:clip'); clipUi(); };
+  clipBox.classList.add('on');
+}
+function pasteClip(c) {
+  const i = currentPage(), p = pages[i]; if (!p) return;
+  const pr = p.el.getBoundingClientRect(), box = sc.getBoundingClientRect(), PH = U * ratio;
+  let w = Math.min(c.w, U * 0.9), h = w * c.h / c.w; if (h > PH * 0.7) { h = PH * 0.7; w = h * c.w / c.h; }
+  // top of what you are looking at, in the middle, so there is room under it to answer
+  const mx = ((Math.max(pr.left, box.left) + Math.min(pr.right, box.right)) / 2 - pr.left) / pr.width * U;
+  const top = (Math.max(pr.top, box.top) - pr.top) / pr.width * U + 30;
+  const it = { t: 'img', src: c.src, x: r1(Math.max(0, Math.min(U - w, mx - w / 2))), y: r1(Math.max(0, Math.min(PH - h, top))), w: r1(w), h: r1(h) };
+  record(i); (ink[i] = ink[i] || []).push(it); imgOf(c.src); drawInk(i); save();
+  localStorage.removeItem('qalami:clip'); clipUi();
+  setTool('lasso'); makeSel(i, [it]);
+  say('حطيتها. حرّكها وحل تحتها');
+}
+addEventListener('storage', e => { if (e.key === 'qalami:clip') clipUi(); });
+setTimeout(clipUi, 300);
+addEventListener('focus', clipUi);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) clipUi(); });
+
+// ---------- a new page by itself when you write near the bottom of the last one ----------
+function autoPage(i, s) {
+  if (meta.type !== 'notebook' || i !== N - 1 || !s.p) return;
+  const b = bounds([s]); if (b[3] < U * ratio * 0.82) return;
+  N++; Q.setPages(id, N);
+  makePage(N - 1); observeAll(); buildStrip(); onScroll();
+  say('انضافت صفحة جديدة تحت');
+}
+
+// ---------- zoomed out: hold a page to move it, or for its menu ----------
+let pgDrag = null;
+const pgHold = { t: 0, skip: false, at: null };
+pagesEl.addEventListener('pointerdown', e => {
+  if (COLS < 2 || meta.type !== 'notebook') return;
+  const el = e.target.closest && e.target.closest('.page'); if (!el) return;
+  clearTimeout(pgHold.t);
+  pgHold.at = { x: e.clientX, y: e.clientY, id: e.pointerId };
+  pgHold.t = setTimeout(() => {
+    pan = null; cancelAnimationFrame(fling);
+    pgDrag = { from: +el.dataset.i, el, x0: pgHold.at.x, y0: pgHold.at.y, moved: false, to: +el.dataset.i };
+    el.classList.add('lift');
+    if (navigator.vibrate) try { navigator.vibrate(15); } catch (x) {}
+  }, 420);
+}, true);
+addEventListener('pointermove', e => {
+  if (pgHold.at && !pgDrag && Math.hypot(e.clientX - pgHold.at.x, e.clientY - pgHold.at.y) > 10) { clearTimeout(pgHold.t); pgHold.at = null; }
+  if (!pgDrag) return;
+  const dx = e.clientX - pgDrag.x0, dy = e.clientY - pgDrag.y0;
+  if (Math.hypot(dx, dy) > 12) pgDrag.moved = true;
+  pgDrag.el.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(1.04)';
+  const r = sc.getBoundingClientRect();
+  if (e.clientY > r.bottom - 60) sc.scrollTop += 14; else if (e.clientY < r.top + 60) sc.scrollTop -= 14;
+  let to = pageNear(e.clientX - r.left + sc.scrollLeft, e.clientY - r.top + sc.scrollTop);
+  if (to !== pgDrag.to) { pages.forEach(p => p.el.classList.remove('dropb', 'dropa')); pgDrag.to = to; }
+  if (to !== pgDrag.from) pages[to].el.classList.add(to < pgDrag.from ? 'dropb' : 'dropa');
+});
+function pgUp() {
+  clearTimeout(pgHold.t); pgHold.at = null;
+  if (!pgDrag) return;
+  const d = pgDrag; pgDrag = null; pgHold.skip = true; setTimeout(() => { pgHold.skip = false; }, 400);
+  d.el.classList.remove('lift'); d.el.style.transform = ''; pages.forEach(p => p.el.classList.remove('dropb', 'dropa'));
+  if (d.moved) { if (d.to !== d.from) movePage(d.from, d.to); return; }
+  pageMenu(d.from, d.el);
+}
+addEventListener('pointerup', pgUp); addEventListener('pointercancel', pgUp);
+function movePage(from, to) {
+  saveNow(); clearSel();
+  const order = [...Array(N).keys()]; order.splice(to, 0, order.splice(from, 1)[0]);
+  const next = {}, where = {};
+  order.forEach((old, n) => { where[old] = n; if (ink[old]) next[n] = ink[old]; });
+  ink = next; setMarks(marks.map(n => where[n])); S.undo = []; S.redo = [];
+  rebuildPages(); buildStrip(); onScroll(); saveNow();
+  say('انتقلت الصفحة');
+}
+function pageMenu(i, el) {
+  closeMenus(); menu.textContent = '';
+  mk('h5', '', menu, 'صفحة ' + ar(i + 1));
+  menuItem('افتحها', ICON.eyeO, false, () => { closeMenus(); Z = 1; layout(); scrollToPage(i); });
+  menuItem('صفحة جديدة بعدها', ICON.plus, false, () => { closeMenus(); const z = Z; insertPage(i + 1); if (z !== Z) layout(); });
+  menuItem('كرّرها', 'M8 8h11v11H8zM5 16V5h11', false, () => { closeMenus(); insertPage(i + 1, true); });
+  let arm = 0;
+  const del = menuItem('احذفها', 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', false, () => {
+    if (N <= 1) { say('هذي آخر صفحة'); return; }
+    if (Date.now() - arm < 2500) { closeMenus(); deletePage(i); return; }
+    arm = Date.now(); del.lastChild.textContent = 'متأكد؟ اضغط مرة ثانية'; del.classList.add('danger');
+  });
+  showMenu(el);
+}
 
 if (!meta) {
   $('loading').textContent = 'ما لقيت هذا الملف.';
