@@ -37,7 +37,11 @@ function savePens() { LS.set('slots', slots); LS.set('hl', hlPen); LS.set('shape
 // Highlighter: on screen the ink layer is multiplied onto the page, so text under a highlight stays black (like real marker).
 let HL_A = 0.85;
 let hlStraight = LS.get('hlline', false);
-let pdf = null, ratio = 1.4142, N = 1, baseW = 0, Z = 1, W = 0, H = 0, GAP = 18, PAD = 18, pages = [];
+let pdf = null, ratio = 1.4142, N = 1, baseW = 0, Z = 1, W = 0, H = 0, GAP = 18, PAD = 18, pages = [], COLS = 1;
+// zoom range: far out shows many pages side by side, far in goes to 800%
+const MINZ = 0.2, MAXZ = 8;
+// how sharp the quick base picture is: smaller when zoomed far out, so many pages fit in memory
+const tierOf = z => z < 0.45 ? 0.35 : z < 0.8 ? 0.6 : 1;
 
 // ---------- small helpers ----------
 let tt = 0;
@@ -382,7 +386,13 @@ function drawPaper(ctx, w, h) {
 }
 function sizes() {
   baseW = Math.min(sc.clientWidth - 36, 1100);
-  W = Math.round(baseW * Z); H = Math.round(W * ratio); GAP = Math.round(18 * Z); PAD = Math.round(18 * Z);
+  W = Math.round(baseW * Z); H = Math.round(W * ratio); GAP = Math.round(18 * Math.max(Z, 0.6)); PAD = Math.round(18 * Math.max(Z, 0.6));
+  // zoomed out: as many pages per row as fit
+  COLS = Z < 0.99 ? Math.max(1, Math.min(N, Math.floor((sc.clientWidth - 2 * PAD - 70 + GAP) / (W + GAP)))) : 1;
+  const g = COLS > 1;
+  pagesEl.classList.toggle('grid', g);
+  pagesEl.style.gridTemplateColumns = g ? 'repeat(' + COLS + ',' + W + 'px)' : '';
+  pagesEl.style.gap = g ? GAP + 'px' : '';
   pagesEl.style.padding = PAD + 'px';
   pagesEl.style.paddingBottom = (PAD + 80) + 'px';
 }
@@ -391,13 +401,15 @@ function sizes() {
 // full screen resolution after zooming or scrolling stops. So zooming never blanks the page and
 // text always ends up sharp.
 const DPR = () => window.devicePixelRatio || 1;
-function baseScale() { return Math.min(DPR(), Math.sqrt(3.2e6 / (baseW * baseW * ratio))); }
+let tier = 1;
+function baseScale() { return Math.min(DPR(), Math.sqrt(3.2e6 / (baseW * baseW * ratio))) * tier; }
 function layout(resized) {
-  const oldW = baseW, oldPW = W;
+  const oldW = baseW, oldPW = W, nt = tierOf(Z);
   sizes();
-  const remount = resized && baseW !== oldW, g = oldPW ? W / oldPW : 1;
+  const remount = (resized && baseW !== oldW) || nt !== tier, g = oldPW ? W / oldPW : 1;
+  tier = nt;
   for (const p of pages) {
-    p.el.style.width = W + 'px'; p.el.style.height = H + 'px'; p.el.style.marginBottom = GAP + 'px';
+    p.el.style.width = W + 'px'; p.el.style.height = H + 'px'; p.el.style.marginBottom = COLS > 1 ? '0' : GAP + 'px';
     // after a zoom, keep the sharp picture we already have (stretched to the new size) until the new
     // sharp one is ready, so the page never goes blurry in between
     if (!remount && p.hd && p.hdR && Math.abs(g - 1) > 0.001) keepHd(p, g); else dropHd(p);
@@ -413,7 +425,7 @@ function layout(resized) {
 function makePage(i) {
   const el = mk('div', 'page', pagesEl);
   el.dataset.i = i;
-  el.style.width = W + 'px'; el.style.height = H + 'px'; el.style.marginBottom = GAP + 'px';
+  el.style.width = W + 'px'; el.style.height = H + 'px'; el.style.marginBottom = COLS > 1 ? '0' : GAP + 'px';
   const p = { i, el, mounted: false, bg: null, ink: null, task: null, hd: null, inkHd: null, hdR: null, hdTask: null };
   pages[i] = p;
   if (io) io.observe(el);
@@ -868,7 +880,7 @@ pagesEl.addEventListener('pointerleave', () => hover.style.display = 'none');
 
 // ---------- pen and finger input on the pages ----------
 pagesEl.addEventListener('pointerdown', e => {
-  const c = e.target.closest && e.target.closest('canvas.ink'); if (!c || S.eye) return;
+  const c = e.target.closest && e.target.closest('canvas.ink'); if (!c || S.eye || COLS > 1) return;
   if (e.pointerType === 'pen') S.penSeen = true;
   if ((S.penSeen && e.pointerType === 'touch') || S.pid !== null || pinch) return;
   e.preventDefault(); hover.style.display = 'none';
@@ -1054,7 +1066,7 @@ sc.addEventListener('touchstart', e => {
     pagesEl.style.transformOrigin = pinch.c[0] + 'px ' + pinch.c[1] + 'px';
     pan = null; e.preventDefault(); return;
   }
-  if (ts.length === 1 && (S.eye || (S.penSeen && ts[0].touchType !== 'stylus'))) {
+  if (ts.length === 1 && (S.eye || COLS > 1 || (S.penSeen && ts[0].touchType !== 'stylus'))) {
     pan = { x: ts[0].clientX, y: ts[0].clientY, t: performance.now(), vx: 0, vy: 0 };
   }
 }, { passive: false });
@@ -1074,7 +1086,7 @@ sc.addEventListener('touchmove', e => {
       return;
     }
     if (!pinch.zoom) { pinch.zoom = true; pinch.d0 = d; pinch.m0 = m; pinch.c = [sc.scrollLeft + m[0], sc.scrollTop + m[1]]; pagesEl.style.transformOrigin = pinch.c[0] + 'px ' + pinch.c[1] + 'px'; }
-    const z2 = Math.max(1, Math.min(5, pinch.z0 * d / pinch.d0));
+    const z2 = Math.max(MINZ, Math.min(MAXZ, pinch.z0 * d / pinch.d0));
     pinch.f = z2 / pinch.z0;
     pinch.m = m;
     pagesEl.style.transform = 'translate(' + (pinch.m[0] - pinch.m0[0]) + 'px,' + (pinch.m[1] - pinch.m0[1]) + 'px) scale(' + pinch.f + ')';
@@ -1133,10 +1145,10 @@ sc.addEventListener('touchcancel', endTouch);
 function zoomAt(z, c, m) {
   m = m || [sc.clientWidth / 2, sc.clientHeight / 2];
   c = c || [sc.scrollLeft + m[0], sc.scrollTop + m[1]];
-  const sr = sc.getBoundingClientRect(), i = Math.max(0, Math.min(N - 1, Math.floor((c[1] - PAD) / (H + GAP))));
+  const sr = sc.getBoundingClientRect(), i = pageNear(c[0], c[1]);
   const pr = pages[i].el.getBoundingClientRect();
   const fx = (c[0] - (pr.left - sr.left + sc.scrollLeft)) / W, fy = (c[1] - (pr.top - sr.top + sc.scrollTop)) / H;
-  Z = Math.max(1, Math.min(5, z));
+  Z = Math.max(MINZ, Math.min(MAXZ, z));
   layout();
   const nr = pages[i].el.getBoundingClientRect();
   sc.scrollLeft = nr.left - sr.left + sc.scrollLeft + fx * W - m[0];
@@ -1146,8 +1158,39 @@ $('zoom').onclick = () => zoomAt(1);
 sc.addEventListener('wheel', e => { if (e.ctrlKey) { e.preventDefault(); const r = sc.getBoundingClientRect(); zoomAt(Z * (e.deltaY < 0 ? 1.1 : 0.9), null, [e.clientX - r.left, e.clientY - r.top]); } }, { passive: false });
 
 // ---------- page number, jumping ----------
-function currentPage() { const mid = sc.scrollTop + sc.clientHeight / 2 - PAD; return Math.max(0, Math.min(N - 1, Math.floor(mid / (H + GAP)))); }
-function scrollToPage(i) { sc.scrollTop = PAD + i * (H + GAP) - 8; }
+function currentPage() { const mid = sc.scrollTop + sc.clientHeight / 2 - PAD; return Math.max(0, Math.min(N - 1, Math.floor(mid / (H + GAP)) * COLS)); }
+function scrollToPage(i) { sc.scrollTop = PAD + Math.floor(i / COLS) * (H + GAP) - 8; }
+// the page closest to a spot given in scroll coordinates
+function pageNear(x, y) {
+  const row = Math.max(0, Math.floor((y - PAD) / (H + GAP))), a = Math.min(N - 1, row * COLS);
+  let best = a, bd = Infinity;
+  for (let j = a; j < Math.min(N, a + COLS); j++) {
+    const el = pages[j].el, cx = el.offsetLeft + W / 2;
+    const d = Math.abs(x - cx); if (d < bd) { bd = d; best = j; }
+  }
+  return best;
+}
+// zoomed out to many pages: a tap opens that page at normal size
+pagesEl.addEventListener('click', e => {
+  if (COLS < 2) return;
+  const el = e.target.closest && e.target.closest('.page'); if (!el) return;
+  const i = +el.dataset.i; Z = 1; layout(); scrollToPage(i);
+});
+// double tap (when the finger isn't writing) = zoom in there, double tap again = back to normal
+let dtap = null;
+sc.addEventListener('touchend', e => {
+  if (e.touches.length || e.changedTouches.length !== 1) return;
+  const t = e.changedTouches[0];
+  if (t.touchType === 'stylus' || !(S.eye || S.penSeen) || COLS > 1) { dtap = null; return; }
+  const now = performance.now();
+  if (dtap && now - dtap.t < 320 && Math.hypot(t.clientX - dtap.x, t.clientY - dtap.y) < 30 && !dtap.moved) {
+    dtap = null;
+    const r = sc.getBoundingClientRect();
+    zoomAt(Z > 1.3 ? 1 : 2.5, null, [t.clientX - r.left, t.clientY - r.top]);
+    return;
+  }
+  dtap = { t: now, x: t.clientX, y: t.clientY };
+}, { passive: true });
 let ps = 0, lastShown = -1;
 function onScroll() {
   const c = currentPage();

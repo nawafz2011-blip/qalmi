@@ -43,6 +43,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--desk);user-selec
 #sc{position:fixed;top:50px;left:0;right:0;bottom:0;overflow:auto;overflow-anchor:none;touch-action:none;direction:ltr;transition:left .2s}
 #sc.strip-on{left:250px}
 #pages{transform-origin:0 0;width:max-content;min-width:100%}
+#pages.grid{display:grid;justify-content:center;align-content:start}
+#pages.grid .page{margin:0}
 .page{position:relative;margin:0 auto;background:#fff;box-shadow:0 1px 3px rgba(16,24,64,.12),0 6px 20px rgba(16,24,64,.08)}
 .page canvas{position:absolute;left:0;top:0;width:100%;height:100%}
 html.night .page .bg{filter:invert(1) hue-rotate(180deg)}
