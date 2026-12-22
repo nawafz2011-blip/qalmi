@@ -6,6 +6,7 @@ import java.io.DataInputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
+import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.zip.DataFormatException;
 import java.util.zip.Inflater;
@@ -24,7 +25,7 @@ public class Rfb {
 
     public static final int RAW = 0, COPYRECT = 1, HEXTILE = 5, ZRLE = 16, DESKTOP_SIZE = -223;
     public static final String E_CONNECT = "connect", E_NO_VNC_AUTH = "no_vnc_auth", E_AUTH = "auth",
-            E_REFUSED = "refused", E_LOST = "lost", E_PROTOCOL = "protocol";
+            E_REFUSED = "refused", E_LOST = "lost", E_PROTOCOL = "protocol", E_LISTEN = "listen";
 
     public static class RfbException extends IOException {
         public final String code;
@@ -47,9 +48,25 @@ public class Rfb {
     public Rfb(Listener l) { this.l = l; }
 
     /** Connects, authenticates and blocks reading updates until close() or an error. */
-    public void run(String host, int port, String password) {
+    public void run(String host, int port, String password) { run(host, port, password, null); }
+
+    /** Waits for the computer to call in (TightVNC "Attach Listening Viewer"), then works like run(). */
+    public void listen(int port, String password, Runnable waiting) { run(null, port, password, waiting); }
+
+    private ServerSocket listener;
+    private void run(String host, int port, String password, Runnable waiting) {
         running = true;
         try {
+            if (host == null) {
+                try {
+                    listener = new ServerSocket(); listener.setReuseAddress(true); listener.bind(new InetSocketAddress(port));
+                } catch (IOException e) { throw new RfbException(E_LISTEN, String.valueOf(e.getMessage())); }
+                if (waiting != null) waiting.run();
+                Socket s;
+                try { s = listener.accept(); } catch (IOException e) { if (!running) return; throw new RfbException(E_LISTEN, String.valueOf(e.getMessage())); }
+                finally { try { listener.close(); } catch (IOException ignored) { } }
+                sock = s;
+            }
             handshake(host, port, password);
             loop();
         } catch (RfbException e) {
@@ -65,15 +82,18 @@ public class Rfb {
 
     public void close() {
         running = false;
+        try { if (listener != null) listener.close(); } catch (IOException ignored) { }
         try { if (sock != null) sock.close(); } catch (IOException ignored) { }
     }
 
     private void handshake(String host, int port, String password) throws IOException {
-        sock = new Socket();
-        try {
-            sock.connect(new InetSocketAddress(host, port), 8000);
-        } catch (IOException e) {
-            throw new RfbException(E_CONNECT, String.valueOf(e.getMessage()));
+        if (host != null) {
+            sock = new Socket();
+            try {
+                sock.connect(new InetSocketAddress(host, port), 8000);
+            } catch (IOException e) {
+                throw new RfbException(E_CONNECT, String.valueOf(e.getMessage()));
+            }
         }
         sock.setTcpNoDelay(true);
         in = new DataInputStream(new BufferedInputStream(sock.getInputStream(), 1 << 16));

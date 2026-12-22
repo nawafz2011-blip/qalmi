@@ -53,7 +53,7 @@ public class RemoteActivity extends Activity implements Rfb.Listener {
     ScrollView barScroll;
     EditText host, pass;
     TextView status;
-    Button connectBtn;
+    Button connectBtn, waitBtn;
     Screen screen;
     TextView toast;
 
@@ -108,19 +108,19 @@ public class RemoteActivity extends Activity implements Rfb.Listener {
         form.setBackground(bg);
 
         TextView t = new TextView(this);
-        t.setText("شاشة الماك");
+        t.setText("شاشة الكمبيوتر");
         t.setTextSize(26);
         t.setTextColor(BLUE);
         t.setTypeface(null, android.graphics.Typeface.BOLD);
         form.addView(t);
         TextView hint = new TextView(this);
-        hint.setText("لازم يكون Screen Sharing شغّال في الماك، والماك والتابلت على نفس الواي فاي.");
+        hint.setText("الماك: شغّل Screen Sharing. الويندوز: ثبّت TightVNC. واكتب عنوان الكمبيوتر وكلمة السر.");
         hint.setTextColor(0xFF4A5270);
         hint.setTextSize(15);
         hint.setPadding(0, dp(4), 0, dp(14));
         form.addView(hint);
 
-        host = field("عنوان الماك (IP)", prefs.getString("vnc_host", ""), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        host = field("عنوان الكمبيوتر (IP)", prefs.getString("vnc_host", ""), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         pass = field("كلمة سر VNC", prefs.getString("vnc_pass", ""), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         pass.setImeOptions(EditorInfo.IME_ACTION_GO);
         pass.setOnEditorActionListener((v, id, e) -> { connect(); return true; });
@@ -138,6 +138,21 @@ public class RemoteActivity extends Activity implements Rfb.Listener {
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, dp(52));
         bp.topMargin = dp(10);
         form.addView(connectBtn, bp);
+
+        // the computer calls the tablet: works even when the computer is behind a phone (USB tethering)
+        waitBtn = new Button(this);
+        waitBtn.setText("انتظر الكمبيوتر يتصل (ويندوز)");
+        waitBtn.setTextSize(16);
+        waitBtn.setTextColor(BLUE);
+        waitBtn.setAllCaps(false);
+        GradientDrawable wb = new GradientDrawable();
+        wb.setColor(0xFFE8ECFB);
+        wb.setCornerRadius(dp(12));
+        waitBtn.setBackground(wb);
+        waitBtn.setOnClickListener(v -> listen());
+        LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(-1, dp(48));
+        wp.topMargin = dp(8);
+        form.addView(waitBtn, wp);
 
         status = new TextView(this);
         status.setTextSize(15);
@@ -180,6 +195,8 @@ public class RemoteActivity extends Activity implements Rfb.Listener {
         barScroll.setVisibility(View.GONE);
         connectBtn.setEnabled(true);
         connectBtn.setAlpha(1f);
+        waitBtn.setEnabled(true);
+        waitBtn.setAlpha(1f);
         status.setTextColor(error == null ? 0xFF4A5270 : 0xFFB4233A);
         status.setText(error == null ? "" : error);
     }
@@ -187,7 +204,7 @@ public class RemoteActivity extends Activity implements Rfb.Listener {
     void connect() {
         String h = host.getText().toString().trim().replaceFirst("^vnc://", "");
         String p = pass.getText().toString();
-        if (h.isEmpty()) { status.setText("اكتب عنوان الماك"); return; }
+        if (h.isEmpty()) { status.setText("اكتب عنوان الكمبيوتر"); return; }
         int port = 5900;
         int colon = h.lastIndexOf(':');
         if (colon > 0 && h.indexOf(':') == colon) {
@@ -206,6 +223,27 @@ public class RemoteActivity extends Activity implements Rfb.Listener {
         final String fh = h;
         final int fp = port;
         net = new Thread(() -> r.run(fh, fp, p), "vnc");
+        net.start();
+    }
+
+    void listen() {
+        String ip = Sync.myIp();
+        if (ip == null) { status.setTextColor(0xFFB4233A); status.setText("شغّل الواي فاي في التابلت أول."); return; }
+        prefs.edit().putString("vnc_pass", pass.getText().toString()).apply();
+        InputMethodManager im = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (im != null) im.hideSoftInputFromWindow(pass.getWindowToken(), 0);
+        connectBtn.setEnabled(false); connectBtn.setAlpha(0.6f);
+        waitBtn.setEnabled(false); waitBtn.setAlpha(0.6f);
+        status.setTextColor(0xFF4A5270);
+        status.setText("جاري التجهيز…");
+        if (rfb != null) rfb.close();
+        rfb = new Rfb(this);
+        final Rfb r = rfb;
+        final String p = pass.getText().toString();
+        net = new Thread(() -> r.listen(5500, p, () -> ui.post(() -> {
+            status.setTextColor(0xFF14182B);
+            status.setText("في الكمبيوتر: اضغط يمين على أيقونة TightVNC جنب الساعة ← Attach Listening Viewer ← اكتب:\n\n" + ip + "\n\nواضغط OK. التابلت ينتظر…");
+        })), "vnc-listen");
         net.start();
     }
 
@@ -234,11 +272,12 @@ public class RemoteActivity extends Activity implements Rfb.Listener {
     public void onError(String code, String detail) {
         String msg;
         switch (code) {
-            case Rfb.E_CONNECT: msg = "ما قدرت أوصل للماك. تأكد من العنوان، وإن Screen Sharing شغّال، وإن الجهازين على نفس الواي فاي."; break;
-            case Rfb.E_AUTH: msg = "كلمة السر غلط. تأكد من كلمة سر VNC في إعدادات Screen Sharing."; break;
+            case Rfb.E_CONNECT: msg = "ما قدرت أوصل للكمبيوتر. تأكد من العنوان، وإن Screen Sharing أو TightVNC شغّال. إذا الكمبيوتر ياخذ النت من الجوال بالسلك، استخدم «انتظر الكمبيوتر يتصل»."; break;
+            case Rfb.E_LISTEN: msg = "ما قدرت أنتظر الكمبيوتر: " + detail; break;
+            case Rfb.E_AUTH: msg = "كلمة السر غلط. اكتب كلمة سر VNC اللي حطيتها في الكمبيوتر."; break;
             case Rfb.E_NO_VNC_AUTH: msg = "فعّل «VNC viewers may control screen with password» في إعدادات Screen Sharing بالماك."; break;
-            case Rfb.E_REFUSED: msg = "الماك رفض الاتصال: " + detail; break;
-            case Rfb.E_LOST: msg = "انقطع الاتصال بالماك."; break;
+            case Rfb.E_REFUSED: msg = "الكمبيوتر رفض الاتصال: " + detail; break;
+            case Rfb.E_LOST: msg = "انقطع الاتصال بالكمبيوتر."; break;
             default: msg = "صار خطأ: " + detail;
         }
         ui.post(() -> showForm(msg));
@@ -372,7 +411,7 @@ public class RemoteActivity extends Activity implements Rfb.Listener {
         eyeB.setImageResource(open ? R.drawable.i_eye_open : R.drawable.i_eye_closed);
         eyeB.setBackground(round(open ? 0xFFEEF1FB : BLUE));
         eyeB.setImageTintList(ColorStateList.valueOf(open ? BLUE : Color.WHITE));
-        if (tell) say(open ? "وضع التحكم: لمسك يضغط في الماك" : "وضع الكتابة");
+        if (tell) say(open ? "وضع التحكم: لمسك يضغط في الكمبيوتر" : "وضع الكتابة");
         refresh();
     }
 
