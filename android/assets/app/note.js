@@ -97,6 +97,7 @@ const shareBtn = ib(tabsEl, 'تصدير ومشاركة', ICON.share, () => {
   mk('h5', '', menu, 'تصدير ومشاركة');
   menuItem('شارك هذي الصفحة كصورة', ICON.image, false, () => { closeMenus(); sharePageImage(); });
   menuItem('صدّر الملف كامل PDF', ICON.share, false, () => { closeMenus(); exportPdf(); });
+  if (Q.castStart) menuItem(castOnNow() ? 'العرض على الكمبيوتر شغّال' : 'اعرض على الكمبيوتر', 'M3 5h18v11H3zM8 20h8M12 16v4', castOnNow(), () => { closeMenus(); castOpen(); });
   showMenu(shareBtn);
 });
 function renderTabs() {
@@ -684,6 +685,7 @@ function drawLive(i) {
   return true;
 }
 function drawInk(i) {
+  castDirty = true;
   const p = pages[i]; if (!p || !p.mounted) return;
   const c = p.ink, ctx = c.getContext('2d'), hx0 = p.hl.getContext('2d');
   ctx.globalAlpha = hx0.globalAlpha = 1; ctx.clearRect(0, 0, c.width, c.height); hx0.clearRect(0, 0, c.width, c.height);
@@ -2324,6 +2326,72 @@ function pageMenu(i, el) {
   });
   showMenu(el);
 }
+
+// ---------- show on the computer: the computer's browser shows what is on screen here, live ----------
+var castDirty = true, castT = 0, castLast = 0, castWatchT = 0;
+const castOnNow = () => { try { return !!(Q.castOn && Q.castOn()); } catch (e) { return false; } };
+const castPill = mk('button', 'castpill', document.body); castPill.type = 'button';
+mk('i', '', castPill); mk('span', '', castPill, 'يعرض على الكمبيوتر');
+castPill.onclick = () => castOpen();
+sc.addEventListener('scroll', () => { castDirty = true; }, { passive: true });
+pagesEl.addEventListener('pointermove', () => { castDirty = true; }, { passive: true });
+function castFrameNow() {
+  const sr = sc.getBoundingClientRect(); if (!sr.width || !sr.height) return;
+  const f = Math.min(2, 1600 / sr.width, DPR());
+  const c = document.createElement('canvas'); c.width = Math.round(sr.width * f); c.height = Math.round(sr.height * f);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = getComputedStyle(document.body).backgroundColor || '#eef0f5'; ctx.fillRect(0, 0, c.width, c.height);
+  for (const p of pages) {
+    if (!p.mounted) continue;
+    const r = p.el.getBoundingClientRect();
+    if (r.right < sr.left || r.left > sr.right || r.bottom < sr.top || r.top > sr.bottom) continue;
+    const x = (r.left - sr.left) * f, y = (r.top - sr.top) * f, w = r.width * f, h = r.height * f, k = w / W, R = p.hdR;
+    ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#fff'; ctx.fillRect(x, y, w, h);
+    const put = (base, hd, mode) => {
+      ctx.globalCompositeOperation = mode;
+      if (base && base.width) ctx.drawImage(base, x, y, w, h);
+      if (hd && hd.width && R) ctx.drawImage(hd, x + R.x * k, y + R.y * k, R.w * k, R.h * k);
+    };
+    put(p.bg, p.hd, 'source-over');
+    put(p.hl, p.hlHd, document.body.classList.contains('mul') ? 'multiply' : 'source-over');
+    put(p.ink, p.inkHd, 'source-over');
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  try { Q.castFrame(c.toDataURL('image/jpeg', 0.8).slice(23)); } catch (e) {}
+}
+function castLoop() {
+  clearInterval(castT);
+  castT = setInterval(() => {
+    if (!castOnNow()) { castStopUi(); return; }
+    const now = performance.now();
+    if (castDirty || now - castLast > 2000) { castDirty = false; castLast = now; castFrameNow(); }
+  }, 120);
+  castPill.classList.add('on');
+}
+function castStopUi() { clearInterval(castT); castT = 0; castPill.classList.remove('on'); }
+function castOpen() {
+  let url = castOnNow() ? Q.castStart() : null;
+  if (!url) url = Q.castStart();
+  if (!url) { say('شغّل الواي فاي في التابلت أول'); return; }
+  castDirty = true; castLoop();
+  const dlg = mk('div', 'castdlg', document.body), box = mk('div', 'box', dlg);
+  mk('h3', '', box, 'اعرض على الكمبيوتر');
+  mk('p', '', box, '١. خلّ الكمبيوتر على نفس الواي فاي اللي عليه التابلت');
+  mk('p', '', box, '٢. افتح كروم أو إيدج في الكمبيوتر، واكتب فوق:');
+  const u = mk('div', 'url', box, url.replace('http://', '')); u.dir = 'ltr';
+  mk('p', '', box, '٣. في تيمز اضغط «مشاركة» واختر نافذة المتصفح');
+  const st = mk('div', 'st', box);
+  const row = mk('div', 'row', box);
+  const ok = mk('button', 'go', row, 'تمام'); ok.type = 'button';
+  const off = mk('button', 'off', row, 'أوقف العرض'); off.type = 'button';
+  const tick = () => { const w = Q.castWatched && Q.castWatched(); st.textContent = w ? 'الكمبيوتر متصل ويشوف صفحتك' : 'ينتظر الكمبيوتر...'; st.classList.toggle('ok', !!w); };
+  tick(); clearInterval(castWatchT); castWatchT = setInterval(tick, 1000);
+  const close = () => { clearInterval(castWatchT); dlg.remove(); };
+  ok.onclick = close;
+  dlg.onclick = e => { if (e.target === dlg) close(); };
+  off.onclick = () => { Q.castStop(); castStopUi(); close(); say('وقف العرض'); };
+}
+if (castOnNow()) castLoop();
 
 if (!meta) {
   $('loading').textContent = 'ما لقيت هذا الملف.';

@@ -502,6 +502,7 @@ public class MainActivity extends Activity {
         try { done.await(2, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) { }
         return dnd[0] ? "ok" : "perm";
     }
+    final Cast cast = new Cast();
     Sync sync;
     Sync sync() { if (sync == null) sync = new Sync(lib, getCacheDir(), js -> runOnUiThread(() -> web.evaluateJavascript("window.qSync&&window.qSync(" + js + ")", null))); return sync; }
 
@@ -711,6 +712,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (tts != null) tts.shutdown();
+        cast.stop();
         super.onDestroy();
     }
 
@@ -955,6 +957,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String shareHost(String id, String local) { return onApp && lib.dir(id).isDirectory() ? sync().host(local, id) : null; }
         @JavascriptInterface public void syncJoin(String code, String local) { if (onApp) sync().join(code, local); }
         @JavascriptInterface public void syncStop() { if (onApp && sync != null) sync.stop(); }
+        // show the page on a computer's browser over Wi-Fi
+        @JavascriptInterface public String castStart() { if (!onApp) return null; runOnUiThread(() -> getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)); return cast.start(); }
+        @JavascriptInterface public void castStop() { cast.stop(); runOnUiThread(() -> getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)); }
+        @JavascriptInterface public boolean castOn() { return onApp && cast.on(); }
+        @JavascriptInterface public boolean castWatched() { return cast.watched(); }
+        @JavascriptInterface public void castFrame(String b64) { if (onApp && cast.on()) try { cast.frame(android.util.Base64.decode(b64, android.util.Base64.DEFAULT)); } catch (Exception e) {} }
         @JavascriptInterface public double lastBackup() { return getSharedPreferences("qalami", MODE_PRIVATE).getLong("lastBackup", 0); }
         @JavascriptInterface public boolean floatOn() { return FloatPen.on != null; }
         @JavascriptInterface public void floatPen(boolean want) {
